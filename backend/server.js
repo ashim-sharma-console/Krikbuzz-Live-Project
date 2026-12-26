@@ -46,12 +46,12 @@ const startServer = async () => {
     try {
         await connectDB();
 
-        await startSimulator();
+        // await startSimulator();
 
         server.listen(PORT, () => {
             console.log(`Server running on port ${PORT}`);
             console.log("WebSocket ready at /ws");
-            console.log("Demo simulator started");
+            // console.log("Demo simulator started");
         });
 
     } catch (error) {

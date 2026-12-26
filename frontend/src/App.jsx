@@ -3,6 +3,8 @@ import { createBrowserRouter, RouterProvider } from "react-router-dom"
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Dashboard from './pages/Dashboard';
+import Login from './pages/Login';
+import Signup from './pages/Signup';
 
 
 const router=createBrowserRouter([
@@ -12,7 +14,15 @@ const router=createBrowserRouter([
     <Dashboard/>
 
     </>
-  }
+  },
+  {
+    path: "/login",
+    element: <Login />
+  },,
+  {
+    path: "/signup",
+    element: <Signup />
+  },
 ])
 
 function App() {
