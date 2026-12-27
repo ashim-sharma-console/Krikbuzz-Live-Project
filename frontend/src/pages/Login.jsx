@@ -44,25 +44,20 @@ const Login = () => {
             );
 
             if (res.data.success) {
+                // Save token
+                localStorage.setItem(
+                    "accessToken",
+                    res.data.token
+                );
 
-                const token =
-                    res.data.accessToken || res.data.token;
-
-                if (token) {
-                    localStorage.setItem("accessToken", token);
-                }
-
-                // Save user data if returned by backend
-                if (res.data.user) {
-                    localStorage.setItem(
-                        "user",
-                        JSON.stringify(res.data.user)
-                    );
-                }
+                // Save user data
+                localStorage.setItem(
+                    "user",
+                    JSON.stringify(res.data.user)
+                );
 
                 // Login successful
                 navigate("/");
-
             } else {
                 setError(
                     res.data.message || "Login failed"
@@ -71,15 +66,8 @@ const Login = () => {
 
         } catch (err) {
             console.error("Login Error:", err);
-            console.error(
-                "Error Response:",
-                err.response?.data
-            );
-
-            console.error(
-                "Status Code:",
-                err.response?.status
-            );
+            console.error("Error Response:", err.response?.data);
+            console.error("Status Code:", err.response?.status);
 
             setError(
                 err.response?.data?.message ||
@@ -154,10 +142,7 @@ const Login = () => {
                             className="login-button"
                             disabled={loading}
                         >
-                            {loading
-                                ? "Logging in..."
-                                : "Login Now"
-                            }
+                            {loading ? "Logging in..." : "Login Now"}
                         </button>
 
                     </form>

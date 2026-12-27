@@ -1,6 +1,25 @@
+
 import User from "../models/User.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+
+// Generate JWT Token
+const generateToken = (user) => {
+    if (!process.env.JWT_SECRET) {
+        throw new Error("JWT_SECRET is missing");
+    }
+
+    return jwt.sign(
+        {
+            id: user._id,
+            role: user.role
+        },
+        process.env.JWT_SECRET,
+        {
+            expiresIn: "7d"
+        }
+    );
+};
 
 // Signup
 export const signup = async (req, res) => {
@@ -9,20 +28,27 @@ export const signup = async (req, res) => {
 
         if (!name || !email || !password) {
             return res.status(400).json({
+                success: false,
                 message: "All fields are required"
             });
         }
 
         if (password.length < 8) {
             return res.status(400).json({
+                success: false,
                 message: "Password must be at least 8 characters"
             });
         }
 
-        const existingUser = await User.findOne({ email });
+        const normalizedEmail = email.trim().toLowerCase();
+
+        const existingUser = await User.findOne({
+            email: normalizedEmail
+        });
 
         if (existingUser) {
             return res.status(409).json({
+                success: false,
                 message: "Email already registered"
             });
         }
@@ -30,18 +56,16 @@ export const signup = async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, 12);
 
         const user = await User.create({
-            name,
-            email,
+            name: name.trim(),
+            email: normalizedEmail,
             password: hashedPassword
         });
 
-        const token = jwt.sign(
-            { id: user._id, role: user.role },
-            process.env.JWT_SECRET,
-            { expiresIn: "7d" }
-        );
+        const token = generateToken(user);
 
-        res.status(201).json({
+        return res.status(201).json({
+            success: true,
+            message: "Account created successfully",
             token,
             user: {
                 id: user._id,
@@ -52,14 +76,16 @@ export const signup = async (req, res) => {
         });
 
     } catch (error) {
-        res.status(500).json({
-            message: error.message
+        console.error("Signup Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Registration failed"
         });
     }
 };
 
 // Login
-
 export const login = async (req, res) => {
     try {
         const { email, password } = req.body;
@@ -71,7 +97,11 @@ export const login = async (req, res) => {
             });
         }
 
-        const user = await User.findOne({ email });
+        const normalizedEmail = email.trim().toLowerCase();
+
+        const user = await User.findOne({
+            email: normalizedEmail
+        });
 
         if (!user) {
             return res.status(401).json({
@@ -92,13 +122,9 @@ export const login = async (req, res) => {
             });
         }
 
-        const token = jwt.sign(
-            { id: user._id, role: user.role },
-            process.env.JWT_SECRET,
-            { expiresIn: "7d" }
-        );
+        const token = generateToken(user);
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             message: "Login successful",
             token,
@@ -111,9 +137,11 @@ export const login = async (req, res) => {
         });
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Login Error:", error);
+
+        return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Login failed"
         });
     }
 };
