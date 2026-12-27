@@ -1,3 +1,4 @@
+
 import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
@@ -12,24 +13,48 @@ dotenv.config();
 
 const app = express();
 
-// Allowed frontend origins
+// Allowed Frontend URLs
 const allowedOrigins = [
     process.env.CLIENT_URL,
+
     "https://krikbuzz-live-project-v4ay.vercel.app",
+
+    "https://krikbuzz-live-project-v4ay-git-main-ashimsharma49-2220.vercel.app",
+
     "http://localhost:5173"
 ].filter(Boolean);
 
-// CORS configuration
-app.use(cors({
+// CORS Configuration
+const corsOptions = {
     origin: (origin, callback) => {
         if (!origin || allowedOrigins.includes(origin)) {
             return callback(null, true);
         }
 
+        console.log("Blocked by CORS:", origin);
+
         return callback(new Error("Not allowed by CORS"));
     },
-    credentials: true
-}));
+
+    credentials: true,
+
+    methods: [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS"
+    ],
+
+    allowedHeaders: [
+        "Content-Type",
+        "Authorization"
+    ]
+};
+
+// Middleware
+app.use(cors(corsOptions));
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -42,7 +67,7 @@ app.get("/api/health", (req, res) => {
     });
 });
 
-// MongoDB connection
+// MongoDB Connection
 app.use(async (req, res, next) => {
     try {
         await connectDB();
@@ -61,7 +86,7 @@ app.use(async (req, res, next) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/matches", matchRoutes);
 
-// Local development WebSocket only
+// Local Development WebSocket
 if (!process.env.VERCEL) {
     const server = http.createServer(app);
 
@@ -75,4 +100,5 @@ if (!process.env.VERCEL) {
     });
 }
 
+// Export Express App for Vercel
 export default app;
