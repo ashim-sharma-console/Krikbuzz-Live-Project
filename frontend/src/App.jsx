@@ -1,33 +1,50 @@
 import React from 'react'
-import { createBrowserRouter, RouterProvider } from "react-router-dom"
+import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom"
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
+import ProtectedRoute from './components/ProtectedRoute';
+import AuthPage from './pages/AuthPage';
+import Leaderboard from './components/Leaderboard';
 
 
-const router=createBrowserRouter([
-  {
-    path:"/",
-    element:<>
-    <Dashboard/>
+const router = createBrowserRouter([
+   {
+path: "/",
+element: <Navigate to="/dashboard" replace />
+},
+{
+path: "/dashboard",
+element: (
+<ProtectedRoute>
+<Dashboard />
+</ProtectedRoute>
+)
+},
+{
+path: "/login",
+element: <Login />
+},
+{
+path: "/signup",
+element: <Signup />
+},
+{
+path: "*",
+element: <Navigate to="/login" replace />
+},{
+  
+path: "/leaderboard",
+element: <Leaderboard />
 
-    </>
-  },
-  {
-    path: "/login",
-    element: <Login />
-  },,
-  {
-    path: "/signup",
-    element: <Signup />
-  },
+}
 ])
 
 function App() {
   return (
-     <>
+    <>
       <RouterProvider router={router} />
       <ToastContainer position="top-right" autoClose={2000} />
     </>
