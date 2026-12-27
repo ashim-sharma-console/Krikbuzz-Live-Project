@@ -1,7 +1,17 @@
+
 import React, { useState } from "react";
 import axios from "axios";
 import { Link, useNavigate } from "react-router-dom";
 import "./Login.css";
+
+// Backend API Configuration
+const API = axios.create({
+    baseURL: import.meta.env.VITE_API_URL,
+    withCredentials: true,
+    headers: {
+        "Content-Type": "application/json"
+    }
+});
 
 const Login = () => {
     const navigate = useNavigate();
@@ -28,12 +38,13 @@ const Login = () => {
         try {
             setLoading(true);
 
-            const res = await axios.post(
-                `${import.meta.env.VITE_API_URL}/api/auth/login`,
+            const res = await API.post(
+                "/api/auth/login",
                 formData
             );
 
             if (res.data.success) {
+
                 const token =
                     res.data.accessToken || res.data.token;
 
@@ -41,17 +52,40 @@ const Login = () => {
                     localStorage.setItem("accessToken", token);
                 }
 
+                // Save user data if returned by backend
+                if (res.data.user) {
+                    localStorage.setItem(
+                        "user",
+                        JSON.stringify(res.data.user)
+                    );
+                }
+
+                // Login successful
                 navigate("/");
+
             } else {
-                setError(res.data.message || "Login failed");
+                setError(
+                    res.data.message || "Login failed"
+                );
             }
+
         } catch (err) {
-             console.log("Login Error:", err);
-    console.log("Error Response:", err.response?.data);
-    console.log("Status Code:", err.response?.status);
-            setError(
-                err.response?.data?.message || "Invalid email or password"
+            console.error("Login Error:", err);
+            console.error(
+                "Error Response:",
+                err.response?.data
             );
+
+            console.error(
+                "Status Code:",
+                err.response?.status
+            );
+
+            setError(
+                err.response?.data?.message ||
+                "Login failed. Please check your email and password."
+            );
+
         } finally {
             setLoading(false);
         }
@@ -63,12 +97,20 @@ const Login = () => {
 
                 <div className="login-brand">
                     <div className="login-logo">🏏</div>
-                    <h1>Krik<span>buzz</span></h1>
-                    <p>Your Cricket. Your Passion. Live.</p>
+
+                    <h1>
+                        Krik<span>buzz</span>
+                    </h1>
+
+                    <p>
+                        Your Cricket. Your Passion. Live.
+                    </p>
                 </div>
 
                 <div className="login-card">
+
                     <h2>Welcome Back!</h2>
+
                     <p className="login-subtitle">
                         Login to continue to Krikbuzz Live
                     </p>
@@ -83,6 +125,7 @@ const Login = () => {
 
                         <div className="form-group">
                             <label>Email Address</label>
+
                             <input
                                 type="email"
                                 name="email"
@@ -95,6 +138,7 @@ const Login = () => {
 
                         <div className="form-group">
                             <label>Password</label>
+
                             <input
                                 type="password"
                                 name="password"
@@ -105,22 +149,27 @@ const Login = () => {
                             />
                         </div>
 
-                        
-
                         <button
                             type="submit"
                             className="login-button"
                             disabled={loading}
                         >
-                            {loading ? "Logging in..." : "Login Now"}
+                            {loading
+                                ? "Logging in..."
+                                : "Login Now"
+                            }
                         </button>
 
                     </form>
 
                     <div className="login-footer">
                         Don't have an account?
-                        <Link to="/signup"> Create Account</Link>
+
+                        <Link to="/signup">
+                            {" "}Create Account
+                        </Link>
                     </div>
+
                 </div>
 
                 <p className="login-copyright">
