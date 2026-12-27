@@ -1,6 +1,7 @@
 
 import React, { useState } from "react";
 import { FaTrophy, FaSearch, FaMedal } from "react-icons/fa";
+import "./Leaderboard.css";
 
 const players = [
   {
@@ -58,129 +59,117 @@ const Leaderboard = () => {
   );
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white p-4 md:p-8">
+    <div className="leaderboard-page">
+      <div className="max-w-7xl">
 
-      {/* Header */}
-      <div className="max-w-7xl mx-auto">
-
-        <div className="flex items-center gap-3 mb-8">
-          <div className="bg-yellow-500 p-3 rounded-xl">
-            <FaTrophy className="text-2xl text-black" />
+        {/* Header */}
+        <div className="leaderboard-header">
+          <div className="trophy-icon">
+            <FaTrophy />
           </div>
 
           <div>
-            <h1 className="text-3xl font-bold">Leaderboard</h1>
-            <p className="text-gray-400">
-              Top performing cricket players
-            </p>
+            <h1>Leaderboard</h1>
+            <p>Top performing cricket players</p>
           </div>
         </div>
 
         {/* Top Players */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-10">
+        <div className="top-players-grid">
           {players.slice(0, 3).map((player, index) => (
             <div
               key={player.id}
-              className={`rounded-2xl p-6 border ${
-                index === 0
-                  ? "bg-yellow-500/10 border-yellow-500"
-                  : "bg-slate-900 border-slate-700"
+              className={`top-player-card ${
+                index === 0 ? "first-place" : ""
               }`}
             >
               <div className="flex justify-between items-center">
                 <FaMedal
-                  className={`text-3xl ${
-                    index === 0
-                      ? "text-yellow-400"
-                      : index === 1
-                      ? "text-gray-300"
-                      : "text-orange-400"
-                  }`}
+                  className="rank-icon"
+                  style={{
+                    color:
+                      index === 0
+                        ? "#facc15"
+                        : index === 1
+                        ? "#cbd5e1"
+                        : "#fb923c",
+                  }}
                 />
 
-                <span className="text-sm text-gray-400">
+                <span className="rank-number">
                   Rank #{index + 1}
                 </span>
               </div>
 
-              <h2 className="text-xl font-bold mt-5">
-                {player.name}
-              </h2>
+              <h2>{player.name}</h2>
+              <p className="player-team">{player.team}</p>
 
-              <p className="text-gray-400">{player.team}</p>
-
-              <div className="mt-5">
-                <p className="text-gray-400 text-sm">Total Runs</p>
-                <p className="text-3xl font-bold text-green-400">
-                  {player.runs}
-                </p>
-              </div>
+              <p className="runs-label">Total Runs</p>
+              <p className="runs-value">{player.runs}</p>
             </div>
           ))}
         </div>
 
         {/* Search */}
-        <div className="relative mb-6 max-w-md">
-          <FaSearch className="absolute left-4 top-4 text-gray-400" />
+        <div className="leaderboard-search">
+          <FaSearch />
 
           <input
             type="text"
             placeholder="Search player..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-slate-900 border border-slate-700 rounded-xl py-3 pl-11 pr-4 outline-none focus:border-green-500"
           />
         </div>
 
         {/* Player Table */}
-        <div className="bg-slate-900 rounded-2xl border border-slate-800 overflow-x-auto">
-          <table className="w-full text-left min-w-[700px]">
-            <thead className="bg-slate-800 text-gray-400">
+        <div className="leaderboard-table-wrapper">
+          <table>
+            <thead>
               <tr>
-                <th className="p-4">Rank</th>
-                <th className="p-4">Player</th>
-                <th className="p-4">Matches</th>
-                <th className="p-4">Runs</th>
-                <th className="p-4">Average</th>
-                <th className="p-4">Strike Rate</th>
+                <th>Rank</th>
+                <th>Player</th>
+                <th>Matches</th>
+                <th>Runs</th>
+                <th>Average</th>
+                <th>Strike Rate</th>
               </tr>
             </thead>
 
             <tbody>
               {filteredPlayers.map((player) => (
-                <tr
-                  key={player.id}
-                  className="border-t border-slate-800 hover:bg-slate-800/60 transition"
-                >
-                  <td className="p-4 font-bold">
+                <tr key={player.id}>
+                  <td className="rank-cell">
                     #{player.id}
                   </td>
 
-                  <td className="p-4">
-                    <div className="font-semibold">{player.name}</div>
-                    <div className="text-sm text-gray-400">
+                  <td>
+                    <div className="player-name">
+                      {player.name}
+                    </div>
+                    <div className="player-team-name">
                       {player.team}
                     </div>
                   </td>
 
-                  <td className="p-4">{player.matches}</td>
+                  <td>{player.matches}</td>
 
-                  <td className="p-4 font-bold text-green-400">
+                  <td className="runs-cell">
                     {player.runs}
                   </td>
 
-                  <td className="p-4">{player.average}</td>
+                  <td>{player.average}</td>
 
-                  <td className="p-4">{player.strikeRate}</td>
+                  <td>{player.strikeRate}</td>
                 </tr>
               ))}
             </tbody>
           </table>
 
           {filteredPlayers.length === 0 && (
-            <p className="text-center text-gray-400 py-8">
+            <div className="empty-state">
               No players found.
-            </p>
+            </div>
           )}
         </div>
 

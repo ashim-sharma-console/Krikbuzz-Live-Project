@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { useSelector } from "react-redux";
 
+
 import "./Dashboard.css";
 
 // Sidebar
@@ -38,14 +39,21 @@ const Sidebar = ({
   user,
   handleLogout,
 }) => {
+
+  const navigate = useNavigate();
+
   const menuItems = [
-    { name: "Dashboard", icon: Home },
-    { name: "Live Matches", icon: Play },
-    { name: "Schedule", icon: CalendarDays },
-    { name: "Leaderboard", icon: Trophy },
-    { name: "Statistics", icon: BarChart3 },
-    { name: "Fan Chat", icon: MessageCircle },
-    { name: "Settings", icon: Settings },
+    { name: "Dashboard", icon: Home, path: "/dashboard" },
+    { name: "Live Matches", icon: Play, path: "/live-matches" },
+    { name: "Schedule", icon: CalendarDays, path: "/schedule" },
+    { name: "Leaderboard", icon: Trophy, path: "/leaderboard" },
+    { name: "Statistics", icon: BarChart3, path: "/statistics" },
+    { name: "Fan Chat", icon: MessageCircle, path: "/fan-chat" },
+    { name: "Settings", icon: Settings, path: "/settings" },
+  
+  
+  
+
   ];
 
   return (
@@ -85,6 +93,7 @@ const Sidebar = ({
                   }`}
                 onClick={() => {
                   setActive(item.name);
+                  navigate(item.path);
                   setMobileOpen(false);
                 }}
               >
@@ -123,7 +132,7 @@ const Sidebar = ({
 };
 
 // Navbar
-const Navbar = ({ setMobileOpen,  handleLogout, isLoggedIn }) => {
+const Navbar = ({ setMobileOpen, handleLogout, isLoggedIn }) => {
   const navigate = useNavigate();
 
   const { user } = useSelector(store => store.user)
