@@ -5,6 +5,15 @@ import { Link, useNavigate } from "react-router-dom";
 import "./Signup.css";
 import { ImEye, ImEyeBlocked } from "react-icons/im";
 
+// Backend API URL
+const API = axios.create({
+    baseURL: import.meta.env.VITE_API_URL,
+    withCredentials: true,
+    headers: {
+        "Content-Type": "application/json"
+    }
+});
+
 const Signup = () => {
     const navigate = useNavigate();
 
@@ -40,8 +49,8 @@ const Signup = () => {
         try {
             setLoading(true);
 
-            const res = await axios.post(
-                "http://localhost:8000/api/auth/signup",
+            const res = await API.post(
+                "/api/auth/signup",
                 {
                     name: formData.fullName,
                     email: formData.email,
@@ -49,17 +58,21 @@ const Signup = () => {
                 }
             );
 
-            if (res.status === 201) {
+            if (res.status === 200 || res.status === 201) {
                 alert("Account created successfully!");
                 navigate("/login");
             }
 
         } catch (err) {
-            console.log("Signup Error:", err.response?.data);
+            console.log("Signup Error:", err);
+            console.log("Error Response:", err.response?.data);
 
             setError(
-                err.response?.data?.message || "Registration failed!"
+                err.response?.data?.message ||
+                err.message ||
+                "Registration failed!"
             );
+
         } finally {
             setLoading(false);
         }
@@ -80,13 +93,16 @@ const Signup = () => {
                 </div>
 
                 {error && (
-                    <div className="signup-error">{error}</div>
+                    <div className="signup-error">
+                        {error}
+                    </div>
                 )}
 
                 <form onSubmit={handleSubmit}>
 
                     <div className="signup-input-group">
                         <label>Full Name</label>
+
                         <input
                             type="text"
                             name="fullName"
@@ -99,6 +115,7 @@ const Signup = () => {
 
                     <div className="signup-input-group">
                         <label>Email Address</label>
+
                         <input
                             type="email"
                             name="email"
@@ -126,9 +143,14 @@ const Signup = () => {
 
                             <span
                                 className="password-eye"
-                                onClick={() => setShowPassword(!showPassword)}
+                                onClick={() =>
+                                    setShowPassword(!showPassword)
+                                }
                             >
-                                {showPassword ? <ImEye /> : <ImEyeBlocked />}
+                                {showPassword
+                                    ? <ImEye />
+                                    : <ImEyeBlocked />
+                                }
                             </span>
                         </div>
                     </div>
@@ -150,15 +172,23 @@ const Signup = () => {
 
                             <span
                                 className="password-eye"
-                                onClick={() => setShowConfirm(!showConfirm)}
+                                onClick={() =>
+                                    setShowConfirm(!showConfirm)
+                                }
                             >
-                                {showConfirm ? <ImEye /> : <ImEyeBlocked />}
+                                {showConfirm
+                                    ? <ImEye />
+                                    : <ImEyeBlocked />
+                                }
                             </span>
                         </div>
                     </div>
 
                     <button type="submit" disabled={loading}>
-                        {loading ? "Creating Account..." : "Create Account"}
+                        {loading
+                            ? "Creating Account..."
+                            : "Create Account"
+                        }
                     </button>
 
                 </form>
