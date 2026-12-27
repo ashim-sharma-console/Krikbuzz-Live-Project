@@ -1,46 +1,55 @@
+
 import React from 'react'
-import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom"
+import {
+  createBrowserRouter,
+  Navigate,
+  RouterProvider
+} from "react-router-dom"
+
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
+
 import ProtectedRoute from './components/ProtectedRoute';
-import AuthPage from './pages/AuthPage';
 import Leaderboard from './components/Leaderboard';
 
-
 const router = createBrowserRouter([
-   {
-path: "/",
-element: <Navigate to="/dashboard" replace />
-},
-{
-path: "/dashboard",
-element: (
-<ProtectedRoute>
-<Dashboard />
-</ProtectedRoute>
-)
-},
-{
-path: "/login",
-element: <Login />
-},
-{
-path: "/signup",
-element: <Signup />
-},
-{
-path: "*",
-element: <Navigate to="/login" replace />
-},{
-  
-path: "/leaderboard",
-element: <Leaderboard />
-
-}
-])
+  {
+    path: "/",
+    element: <Navigate to="/dashboard" replace />
+  },
+  {
+    path: "/dashboard",
+    element: (
+      <ProtectedRoute>
+        <Dashboard />
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "/leaderboard",
+    element: (
+      <ProtectedRoute>
+        <Leaderboard />
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "/login",
+    element: <Login />
+  },
+  {
+    path: "/signup",
+    element: <Signup />
+  },
+  {
+    path: "*",
+    element: <Navigate to="/login" replace />
+  }
+]);
 
 function App() {
   return (
@@ -51,4 +60,4 @@ function App() {
   )
 }
 
-export default App
+export default App;
