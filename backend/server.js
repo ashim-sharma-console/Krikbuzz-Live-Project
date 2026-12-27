@@ -1,4 +1,3 @@
-
 import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
@@ -14,9 +13,7 @@ import { startSimulator } from "./simulator/ballSimulator.js";
 dotenv.config();
 
 const app = express();
-const server = http.createServer(app);
 
-// Middleware
 app.use(express.json());
 
 app.use(cors({
@@ -32,32 +29,37 @@ app.get("/api/health", (req, res) => {
     });
 });
 
+// Connect MongoDB before API requests
+app.use(async (req, res, next) => {
+    try {
+        await connectDB();
+        next();
+    } catch (error) {
+        console.error("MongoDB connection failed:", error);
+        res.status(500).json({
+            success: false,
+            message: "Database connection failed"
+        });
+    }
+});
+
 // API Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/matches", matchRoutes);
 
-// WebSocket
-setupWebSocket(server);
+// Local development only
+if (!process.env.VERCEL) {
+    const server = http.createServer(app);
 
-// Start Server
-const PORT = process.env.PORT || 8000;
+    setupWebSocket(server);
 
-const startServer = async () => {
-    try {
-        await connectDB();
+    const PORT = process.env.PORT || 8000;
 
-        // await startSimulator();
+    server.listen(PORT, async () => {
+        console.log(`Server running on port ${PORT}`);
+        console.log("WebSocket ready at /ws");
+    });
+}
 
-        server.listen(PORT, () => {
-            console.log(`Server running on port ${PORT}`);
-            console.log("WebSocket ready at /ws");
-            // console.log("Demo simulator started");
-        });
-
-    } catch (error) {
-        console.error("Server startup failed:", error);
-        process.exit(1);
-    }
-};
-
-startServer();
+// Vercel Serverless Function
+export default app;
