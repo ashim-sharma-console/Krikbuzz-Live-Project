@@ -105,12 +105,7 @@ const Login = () => {
                             />
                         </div>
 
-                        <div className="login-options">
-                            <label>
-                                <input type="checkbox" />
-                                Remember me
-                            </label>
-                        </div>
+                        
 
                         <button
                             type="submit"
