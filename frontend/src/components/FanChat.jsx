@@ -1,9 +1,9 @@
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import axios from "axios";
 import {
   FaPaperPlane,
   FaSearch,
-  FaHashtag,
   FaGlobe,
   FaUsers,
   FaFire,
@@ -19,100 +19,142 @@ import {
 import "./FanChat.css";
 
 const rooms = [
-  { id: "global", name: "Global Cricket Chat", icon: <FaGlobe />, members: 2450, online: 128 },
-  { id: "india", name: "Team India", icon: "🇮🇳", members: 1250, online: 86 },
-  { id: "ipl", name: "IPL Discussion", icon: <FaFire />, members: 980, online: 64 },
-  { id: "t20", name: "T20 World Cup", icon: "🏆", members: 750, online: 42 },
-  { id: "test", name: "Test Cricket", icon: "🏏", members: 420, online: 18 },
-  { id: "aus", name: "Australia Fans", icon: "🇦🇺", members: 390, online: 21 },
+  { id: "global", name: "Global Cricket Chat", icon: <FaGlobe />, members: 2450 },
+  { id: "india", name: "Team India", icon: "🇮🇳", members: 1250 },
+  { id: "ipl", name: "IPL Discussion", icon: <FaFire />, members: 980 },
+  { id: "t20", name: "T20 World Cup", icon: "🏆", members: 750 },
+  { id: "test", name: "Test Cricket", icon: "🏏", members: 420 },
+  { id: "aus", name: "Australia Fans", icon: "🇦🇺", members: 390 },
 ];
 
-const initialMessages = [
-  {
-    id: 1,
-    room: "global",
-    name: "Rahul Sharma",
-    username: "@rahul_18",
-    avatar: "R",
-    color: "#ef4444",
-    message: "What an incredible match yesterday! Cricket is unpredictable 🔥",
-    time: "10:30 AM",
-    likes: 12,
-  },
-  {
-    id: 2,
-    room: "global",
-    name: "Arjun Das",
-    username: "@arjun_das",
-    avatar: "A",
-    color: "#2563eb",
-    message: "That last over was absolutely amazing. What a finish!",
-    time: "10:32 AM",
-    likes: 8,
-  },
-  {
-    id: 3,
-    room: "global",
-    name: "Priya Singh",
-    username: "@priya_s",
-    avatar: "P",
-    color: "#9333ea",
-    message: "Who do you think will win the next big tournament? 🏆",
-    time: "10:35 AM",
-    likes: 15,
-  },
-  {
-    id: 4,
-    room: "global",
-    name: "You",
-    username: "@you",
-    avatar: "Y",
-    color: "#059669",
-    message: "I am supporting India! 🇮🇳",
-    time: "10:38 AM",
-    likes: 3,
-  },
-  {
-    id: 5,
-    room: "india",
-    name: "Rahul Sharma",
-    username: "@rahul_18",
-    avatar: "R",
-    color: "#ef4444",
-    message: "Team India is looking strong this season! 🇮🇳",
-    time: "10:30 AM",
-    likes: 12,
-  },
-  {
-    id: 6,
-    room: "ipl",
-    name: "Arjun Das",
-    username: "@arjun_das",
-    avatar: "A",
-    color: "#2563eb",
-    message: "Which team are you supporting this IPL season?",
-    time: "10:32 AM",
-    likes: 8,
-  },
-];
+const API = (import.meta.env.VITE_API_URL || "http://localhost:8000")
+  .replace(/\/+$/, "");
+const WS = import.meta.env.VITE_WS_URL || `${API.replace(/^http/, "ws")}/ws`;
+const MESSAGE_COLORS = ["#ef4444", "#2563eb", "#9333ea", "#059669", "#d97706", "#0891b2"];
 
-const onlineUsers = [
-  { name: "Rahul Sharma", avatar: "R", color: "#ef4444", status: "Watching match" },
-  { name: "Priya Singh", avatar: "P", color: "#9333ea", status: "Online" },
-  { name: "Arjun Das", avatar: "A", color: "#2563eb", status: "Online" },
-  { name: "Rohit Kumar", avatar: "R", color: "#d97706", status: "Online" },
-  { name: "Amit Roy", avatar: "A", color: "#0891b2", status: "Online" },
-];
+const normalizeMessage = (item) => {
+  const name = item.name || "Cricket Fan";
+  const id = String(item.id || item._id);
+  const createdAt = item.createdAt ? new Date(item.createdAt) : null;
+
+  return {
+    id,
+    room: item.room || item.matchId,
+    name,
+    username: item.username || "@fan",
+    avatar: item.avatar || name.trim().charAt(0).toUpperCase() || "F",
+    color: item.color || MESSAGE_COLORS[name.charCodeAt(0) % MESSAGE_COLORS.length],
+    message: item.message || item.text || "",
+    createdAt: item.createdAt || null,
+    time: createdAt && !Number.isNaN(createdAt.getTime())
+      ? createdAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      : item.time || "",
+    likes: Number(item.likes) || 0,
+  };
+};
 
 const FanChat = () => {
   const [activeRoom, setActiveRoom] = useState("global");
-  const [messages, setMessages] = useState(initialMessages);
+  const [messages, setMessages] = useState([]);
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
   const [likedMessages, setLikedMessages] = useState([]);
   const [mobileUsers, setMobileUsers] = useState(false);
+  const [loadingMessages, setLoadingMessages] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [chatError, setChatError] = useState("");
+  const [connectionStatus, setConnectionStatus] = useState("connecting");
 
   const currentRoom = rooms.find((room) => room.id === activeRoom);
+
+  useEffect(() => {
+    let active = true;
+    let socket;
+    let retryTimer;
+    const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
+    setMessages([]);
+    setLoadingMessages(true);
+    setChatError("");
+    setConnectionStatus("connecting");
+
+    const loadHistory = () => axios.get(`${API}/api/chat/${activeRoom}/messages`, { headers })
+      .then(({ data }) => {
+        if (!data.success || !Array.isArray(data.messages)) {
+          throw new Error(data.message || "Invalid chat history response");
+        }
+        if (active) {
+          const history = data.messages.map(normalizeMessage);
+          setMessages((current) => {
+            const merged = new Map();
+            [...history, ...current.filter((item) => item.room === activeRoom)].forEach((item) => {
+              if (!merged.has(item.id)) merged.set(item.id, item);
+            });
+            return [...merged.values()].sort((first, second) =>
+              new Date(first.createdAt || 0) - new Date(second.createdAt || 0)
+            );
+          });
+        }
+      });
+
+    loadHistory()
+      .catch((error) => {
+        if (active) {
+          setChatError(error.response?.data?.message || error.message || "Unable to load chat");
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingMessages(false);
+      });
+
+    const connect = () => {
+      if (!active) return;
+
+      socket = new WebSocket(`${WS}?roomId=${encodeURIComponent(activeRoom)}`);
+      socket.onopen = () => {
+        if (active) {
+          setConnectionStatus("connected");
+          loadHistory().catch((error) => {
+            setChatError(error.response?.data?.message || error.message || "Unable to refresh chat");
+          });
+        }
+      };
+      socket.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type !== "chat" || data.room !== activeRoom) return;
+
+          const incoming = normalizeMessage(data);
+          setMessages((current) => current.some((item) => item.id === incoming.id)
+            ? current
+            : [...current, incoming]);
+        } catch (error) {
+          console.error("Invalid chat message:", error);
+        }
+      };
+      socket.onerror = () => {
+        if (active) setConnectionStatus("offline");
+      };
+      socket.onclose = () => {
+        if (active) {
+          setConnectionStatus("offline");
+          retryTimer = window.setTimeout(connect, 2000);
+        }
+      };
+    };
+
+    connect();
+
+    return () => {
+      active = false;
+      window.clearTimeout(retryTimer);
+      if (socket) {
+        socket.onclose = null;
+        socket.close();
+      }
+    };
+  }, [activeRoom]);
 
   const roomMessages = useMemo(() => {
     return messages.filter(
@@ -123,28 +165,42 @@ const FanChat = () => {
     );
   }, [messages, activeRoom, search]);
 
-  const sendMessage = (e) => {
+  const sendMessage = async (e) => {
     e.preventDefault();
 
-    if (!message.trim()) return;
+    const text = message.trim();
+    if (!text || sending) return;
 
-    const newMessage = {
-      id: Date.now(),
-      room: activeRoom,
-      name: "You",
-      username: "@you",
-      avatar: "Y",
-      color: "#059669",
-      message: message.trim(),
-      time: new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-      likes: 0,
-    };
+    const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
+    if (!token) {
+      setChatError("Please sign in again to send a message.");
+      return;
+    }
 
-    setMessages((prev) => [...prev, newMessage]);
-    setMessage("");
+    setSending(true);
+    setChatError("");
+
+    try {
+      const { data } = await axios.post(
+        `${API}/api/chat/${activeRoom}/messages`,
+        { text },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      if (!data.success || !data.message) {
+        throw new Error(data.message || "Unable to send message");
+      }
+
+      const sent = normalizeMessage(data.message);
+      setMessages((current) => current.some((item) => item.id === sent.id)
+        ? current
+        : [...current, sent]);
+      setMessage("");
+    } catch (error) {
+      setChatError(error.response?.data?.message || error.message || "Unable to send message");
+    } finally {
+      setSending(false);
+    }
   };
 
   const toggleLike = (id) => {
@@ -167,7 +223,11 @@ const FanChat = () => {
           <div className="fanchat-title">
             <h1>FanChat</h1>
             <span className="chat-live-badge">
-              <FaCircle /> LIVE COMMUNITY
+              <FaCircle /> {connectionStatus === "connected"
+                ? "LIVE COMMUNITY"
+                : connectionStatus === "connecting"
+                  ? "CONNECTING"
+                  : "RECONNECTING"}
             </span>
           </div>
           <p>Connect with cricket fans around the world.</p>
@@ -176,7 +236,7 @@ const FanChat = () => {
         <div className="fanchat-header-right">
           <div className="community-online">
             <FaUsers />
-            <span>2.4K Fans Online</span>
+            <span>{connectionStatus === "connected" ? "Chat connected" : "Chat reconnecting"}</span>
           </div>
           <button className="chat-icon-btn" title="Notifications">
             <FaBell />
@@ -227,7 +287,7 @@ const FanChat = () => {
 
                   <span className="room-details">
                     <strong>{room.name}</strong>
-                    <small>{room.online} online</small>
+                    <small>{room.members.toLocaleString()} members</small>
                   </span>
 
                   <span className="room-online-dot"></span>
@@ -268,7 +328,11 @@ const FanChat = () => {
                 <h3>{currentRoom?.name}</h3>
                 <p>
                   <span className="online-indicator"></span>
-                  {currentRoom?.online} fans online · {currentRoom?.members} members
+                  {connectionStatus === "connected"
+                    ? "Live chat connected"
+                    : connectionStatus === "connecting"
+                      ? "Connecting to chat..."
+                      : "Reconnecting to chat..."}
                 </p>
               </div>
             </div>
@@ -310,10 +374,18 @@ const FanChat = () => {
               </p>
             </div>
 
+            {chatError && <div className="chat-error" role="alert">{chatError}</div>}
+
+            {loadingMessages && (
+              <div className="empty-chat">Loading messages...</div>
+            )}
+
             {roomMessages.length === 0 && (
-              <div className="empty-chat">
-                No messages found. Start a conversation!
-              </div>
+              !loadingMessages && (
+                <div className="empty-chat">
+                  No messages yet. Start a conversation!
+                </div>
+              )
             )}
 
             {roomMessages.map((msg) => (
@@ -380,14 +452,15 @@ const FanChat = () => {
                 placeholder={`Message in ${currentRoom?.name}...`}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
+                maxLength={500}
               />
 
               <button
                 type="submit"
                 className="send-message-btn"
-                disabled={!message.trim()}
+                disabled={!message.trim() || sending}
               >
-                <FaPaperPlane />
+                {sending ? "…" : <FaPaperPlane />}
               </button>
             </div>
             <div className="chat-input-footer">
@@ -400,29 +473,15 @@ const FanChat = () => {
         {/* Right Sidebar */}
         <aside className={`chat-right-sidebar ${mobileUsers ? "show" : ""}`}>
           <div className="online-fans-heading">
-            <h3>Online Fans</h3>
-            <span>{onlineUsers.length}</span>
+            <h3>Chat status</h3>
+            <span>{connectionStatus === "connected" ? "LIVE" : "..."}</span>
           </div>
 
           <div className="online-fans-list">
-            {onlineUsers.map((user, index) => (
-              <div className="online-fan" key={index}>
-                <div
-                  className="fan-avatar"
-                  style={{ background: user.color }}
-                >
-                  {user.avatar}
-                  <span></span>
-                </div>
-                <div className="fan-info">
-                  <strong>{user.name}</strong>
-                  <small>{user.status}</small>
-                </div>
-                <button className="fan-more-btn">
-                  <FaEllipsisH />
-                </button>
-              </div>
-            ))}
+            <div className="chat-presence-note">
+              <FaUsers />
+              <p>Messages are saved and shared live. Online member tracking is not enabled.</p>
+            </div>
           </div>
 
           <div className="chat-trending">

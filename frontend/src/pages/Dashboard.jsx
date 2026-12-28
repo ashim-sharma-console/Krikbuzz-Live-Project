@@ -24,8 +24,11 @@ import {
   Zap,
   Target,
   Award,
+  ArrowUpRight,
+  Radio,
 } from "lucide-react";
 import { useSelector } from "react-redux";
+import useLiveMatch from "../hooks/useLiveMatch";
 
 
 import "./Dashboard.css";
@@ -209,58 +212,76 @@ const StatsCard = ({ title, value, icon: Icon, change }) => {
 };
 
 // Featured Match
-const FeaturedMatch = () => {
+const FeaturedMatch = ({ liveMatch, overs, runRate, loading, error, onViewMatch }) => {
+  const innings = liveMatch?.innings || 1;
+  const legalBalls = liveMatch?.legalBalls || 0;
+  const teamA = liveMatch?.teamA || "India";
+  const teamB = liveMatch?.teamB || "Australia";
+  const scoreA = !liveMatch
+    ? loading ? "Connecting..." : "--"
+    : innings === 1
+      ? `${liveMatch.runs}/${liveMatch.wickets}`
+      : liveMatch.firstInningsRuns == null
+        ? "Innings 1"
+        : `${liveMatch.firstInningsRuns}/${liveMatch.firstInningsWickets ?? 0}`;
+  const scoreB = !liveMatch
+    ? loading ? "Waiting..." : "--"
+    : innings === 1
+      ? "Yet to bat"
+      : `${liveMatch.runs}/${liveMatch.wickets}`;
+  const progress = Math.min(100, (legalBalls / 120) * 100);
+
   return (
     <section className="featured-match">
       <div className="featured-top">
         <div>
           <span className="live-badge">
-            <span></span> LIVE MATCH
+            <span></span> {error ? "FEED OFFLINE" : loading ? "CONNECTING" : "LIVE MATCH"}
           </span>
-          <h2>India vs Australia</h2>
-          <p>3rd ODI · International Cricket</p>
+          <h2>{teamA} vs {teamB}</h2>
+          <p>{liveMatch?.format || "T20"} · {liveMatch?.tournament || "Live match feed"}</p>
         </div>
 
-        <span className="match-format">ODI</span>
+        <span className="match-format">{liveMatch?.format || "T20"}</span>
       </div>
 
       <div className="featured-score">
         <div className="team-score">
           <div className="team-flag">🇮🇳</div>
-          <h3>IND</h3>
-          <h2>287/4</h2>
-          <p>42.3 Overs</p>
+          <h3>{teamA}</h3>
+          <h2>{scoreA}</h2>
+          <p>{innings === 1 ? `${overs} Overs` : "First innings"}</p>
         </div>
 
         <div className="score-vs">
           <span>VS</span>
-          <p>India batting</p>
+          <p>{liveMatch ? `${innings === 1 ? teamA : teamB} batting` : error || "Waiting for backend"}</p>
         </div>
 
         <div className="team-score">
           <div className="team-flag">🇦🇺</div>
-          <h3>AUS</h3>
-          <h2>Yet to bat</h2>
-          <p>Target pending</p>
+          <h3>{teamB}</h3>
+          <h2>{scoreB}</h2>
+          <p>{innings === 2 ? `${overs} Overs` : "Current innings"}</p>
         </div>
       </div>
 
       <div className="match-progress">
         <div className="progress-info">
-          <span>Match Progress</span>
-          <span>42.3 / 50 Overs</span>
+          <span>Live score · Run rate {runRate}</span>
+          <span>{overs} / 20 Overs</span>
         </div>
         <div className="progress-bar">
-          <div className="progress-fill" style={{ width: "85%" }}></div>
+          <div className="progress-fill" style={{ width: `${progress}%` }}></div>
         </div>
       </div>
 
       <div className="featured-footer">
         <span>
-          <Clock size={16} /> Live score updates
+          <Clock size={16} /> {liveMatch ? `Ball #${liveMatch.lastSeq || 0} · Auto-updating` : "Live score updates"}
         </span>
-        <button>
-          Match Details <ChevronRight size={17} />
+        <button onClick={onViewMatch}>
+          Match Details <ArrowUpRight size={16} />
         </button>
       </div>
     </section>
@@ -301,48 +322,56 @@ const MatchCard = ({ team1, team2, score1, score2, status, time }) => {
 };
 
 // Commentary
-const Commentary = () => {
-  const comments = [
-    {
-      over: "42.3",
-      title: "FOUR!",
-      description: "Beautiful cover drive. The ball races to the boundary.",
-      type: "four",
-    },
-    {
-      over: "42.2",
-      title: "1 Run",
-      description: "Quick single taken by the batsman.",
-      type: "normal",
-    },
-    {
-      over: "42.1",
-      title: "DOT BALL",
-      description: "Good length delivery. No run scored.",
-      type: "normal",
-    },
-  ];
+const Commentary = ({ balls, loading, error, isLive }) => {
+  const comments = [...balls].slice(-5).reverse();
 
   return (
     <div className="content-card">
       <div className="section-header">
         <h3>Live Commentary</h3>
-        <span className="live-text">LIVE</span>
+        <span className="live-text">
+          {loading ? "SYNCING" : error ? "OFFLINE" : isLive ? "LIVE" : "WAITING"}
+        </span>
       </div>
 
       <div className="commentary-list">
-        {comments.map((item, index) => (
-          <div className="commentary-item" key={index}>
-            <div className="commentary-over">{item.over}</div>
+        {loading ? (
+          <p>Connecting to live commentary...</p>
+        ) : error ? (
+          <p>Commentary is unavailable: {error}</p>
+        ) : comments.length === 0 ? (
+          <p>Waiting for the first delivery...</p>
+        ) : (
+          comments.map((ball) => {
+            const title = ball.wicket
+              ? "WICKET!"
+              : ball.runs === 6
+                ? "SIX!"
+                : ball.runs === 4
+                    ? "FOUR!"
+                    : !ball.legal
+                      ? (ball.extraType || "EXTRA").toUpperCase()
+                      : ball.runs === 0
+                        ? "DOT BALL"
+                        : `${ball.runs} RUN${ball.runs === 1 ? "" : "S"}`;
+            const description = ball.commentary?.trim() ||
+              `${ball.runs} run${ball.runs === 1 ? "" : "s"} recorded on this delivery.`;
+            const highlighted = ball.wicket || ball.runs === 4 || ball.runs === 6;
 
-            <div className="commentary-details">
-              <h4 className={item.type === "four" ? "highlight-text" : ""}>
-                {item.title}
-              </h4>
-              <p>{item.description}</p>
-            </div>
-          </div>
-        ))}
+            return (
+              <div className="commentary-item" key={`${ball.matchId}-${ball.seq}`}>
+                <div className="commentary-over">
+                  {ball.over}.{ball.ball}
+                </div>
+
+                <div className="commentary-details">
+                  <h4 className={highlighted ? "highlight-text" : ""}>{title}</h4>
+                  <p>{description}</p>
+                </div>
+              </div>
+            );
+          })
+        )}
       </div>
     </div>
   );
@@ -546,6 +575,14 @@ const AskMatch = () => {
 // Main Dashboard
 const Dashboard = () => {
   const navigate = useNavigate();
+  const {
+    match: liveMatch,
+    balls,
+    overs,
+    runRate,
+    loading,
+    error
+  } = useLiveMatch("demo");
 
   const [active, setActive] = useState("Dashboard");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -596,13 +633,21 @@ const Dashboard = () => {
         <div className="dashboard-content">
           <div className="page-heading">
             <div>
+              <span className="heading-eyebrow"><Radio size={13} /> KRIKBUZZ MATCH CENTER</span>
               <h1>Cricket Dashboard</h1>
               <p>Track live matches, scores and cricket updates.</p>
             </div>
 
-            <div className="heading-date">
-              <CalendarDays size={17} />
-              <span>{new Date().toLocaleDateString("en-IN")}</span>
+            <div className="dashboard-hero-actions">
+              <div className="heading-date">
+                <CalendarDays size={17} />
+                <span>{new Date().toLocaleDateString("en-IN")}</span>
+              </div>
+              <button className="hero-live-link" onClick={() => navigate("/live-matches")}>
+                <Play size={15} fill="currentColor" />
+                Watch live
+                <ArrowUpRight size={15} />
+              </button>
             </div>
           </div>
 
@@ -610,83 +655,87 @@ const Dashboard = () => {
           <div className="stats-grid">
             <StatsCard
               title="Live Matches"
-              value="12"
+              value={liveMatch?.status === "live" ? "1" : liveMatch ? "0" : "--"}
               icon={Play}
-              change="+2 Today"
+              change={liveMatch?.status === "live" ? "LIVE" : loading ? "Syncing" : "Offline"}
             />
 
             <StatsCard
-              title="Total Teams"
-              value="24"
+              title="Teams Playing"
+              value={liveMatch ? "2" : "--"}
               icon={Users}
-              change="Active"
+              change={liveMatch ? "Demo match" : "Waiting"}
             />
 
             <StatsCard
-              title="Total Players"
-              value="240"
+              title="Legal Deliveries"
+              value={liveMatch?.legalBalls ?? "--"}
               icon={Trophy}
-              change="+12 New"
+              change={liveMatch ? `${overs} overs` : "Waiting"}
             />
 
             <StatsCard
-              title="Match Updates"
-              value="85"
+              title="Ball Updates"
+              value={liveMatch?.lastSeq ?? "--"}
               icon={TrendingUp}
-              change="Live"
+              change={liveMatch ? "WebSocket" : "Connecting"}
             />
           </div>
 
           {/* Featured Match */}
           <div className="dashboard-section">
-            <FeaturedMatch />
+            <FeaturedMatch
+              liveMatch={liveMatch}
+              overs={overs}
+              runRate={runRate}
+              loading={loading}
+              error={error}
+              onViewMatch={() => navigate("/live-matches")}
+            />
           </div>
 
           {/* Matches */}
           <div className="section-title">
             <div>
-              <h2>Recent Matches</h2>
-              <p>Latest cricket match updates</p>
+              <h2>Live Match Center</h2>
+              <p>Live scoreboard from the backend feed</p>
             </div>
 
-            <button className="view-all-btn">
+            <button className="view-all-btn" onClick={() => navigate("/live-matches")}>
               View All <ChevronRight size={17} />
             </button>
           </div>
 
           <div className="matches-grid">
             <MatchCard
-              team1={{ name: "England", flag: "🏴" }}
-              team2={{ name: "Pakistan", flag: "🇵🇰" }}
-              score1="245/6"
-              score2="180/4"
-              status="LIVE"
-              time="32.4 Overs"
-            />
-
-            <MatchCard
-              team1={{ name: "South Africa", flag: "🇿🇦" }}
-              team2={{ name: "New Zealand", flag: "🇳🇿" }}
-              score1="Yet to bat"
-              score2="Yet to bat"
-              status="UPCOMING"
-              time="Tomorrow"
-            />
-
-            <MatchCard
-              team1={{ name: "Sri Lanka", flag: "🇱🇰" }}
-              team2={{ name: "Bangladesh", flag: "🇧🇩" }}
-              score1="210/8"
-              score2="211/5"
-              status="COMPLETED"
-              time="Match Finished"
+              team1={{ name: liveMatch?.teamA || "India", flag: "🇮🇳" }}
+              team2={{ name: liveMatch?.teamB || "Australia", flag: "🇦🇺" }}
+              score1={liveMatch
+                ? liveMatch.innings === 1
+                  ? `${liveMatch.runs}/${liveMatch.wickets}`
+                  : liveMatch.firstInningsRuns == null
+                    ? "Innings 1"
+                    : `${liveMatch.firstInningsRuns}/${liveMatch.firstInningsWickets ?? 0}`
+                : loading ? "Connecting..." : "Unavailable"}
+              score2={liveMatch
+                ? liveMatch.innings === 1
+                  ? "Yet to bat"
+                  : `${liveMatch.runs}/${liveMatch.wickets}`
+                : loading ? "Waiting..." : "Unavailable"}
+              status={liveMatch?.status?.toUpperCase() || (loading ? "CONNECTING" : "OFFLINE")}
+              time={liveMatch ? `${overs} Overs · RR ${runRate}` : "Waiting for backend"}
             />
           </div>
 
           {/* Lower Sections */}
           <div className="dashboard-columns">
             <div className="dashboard-column">
-              <Commentary />
+              <Commentary
+                balls={balls}
+                loading={loading}
+                error={error}
+                isLive={liveMatch?.status === "live"}
+              />
               <FanChat />
               <AskMatch />
             </div>

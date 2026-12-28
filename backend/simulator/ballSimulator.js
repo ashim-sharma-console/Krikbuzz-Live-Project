@@ -117,6 +117,9 @@ export const startSimulator = async () => {
                 matchId: "demo",
                 teamA: "India",
                 teamB: "Australia",
+                format: "T20",
+                tournament: "Krikbuzz Live Demo",
+                venue: "Eden Gardens, Kolkata",
                 runs: 0,
                 wickets: 0,
                 legalBalls: 0,
@@ -151,8 +154,15 @@ export const startSimulator = async () => {
                 if (currentMatch.legalBalls >= 120) {
 
                     // Switch innings
-                    currentMatch.innings =
-                        currentMatch.innings === 1 ? 2 : 1;
+                    if (currentMatch.innings === 1) {
+                        currentMatch.firstInningsRuns = currentMatch.runs;
+                        currentMatch.firstInningsWickets = currentMatch.wickets;
+                        currentMatch.innings = 2;
+                    } else {
+                        currentMatch.innings = 1;
+                        currentMatch.firstInningsRuns = null;
+                        currentMatch.firstInningsWickets = null;
+                    }
 
                     // Reset innings scoreboard
                     currentMatch.runs = 0;

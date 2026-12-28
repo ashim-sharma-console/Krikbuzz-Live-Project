@@ -18,6 +18,22 @@ const matchSchema = new mongoose.Schema({
         default: "Australia"
     },
 
+    format: {
+        type: String,
+        enum: ["T20", "ODI", "TEST"],
+        default: "T20"
+    },
+
+    tournament: {
+        type: String,
+        default: "Krikbuzz Live Demo"
+    },
+
+    venue: {
+        type: String,
+        default: "Krikbuzz Cricket Ground"
+    },
+
     runs: {
         type: Number,
         default: 0
@@ -31,6 +47,16 @@ const matchSchema = new mongoose.Schema({
     legalBalls: {
         type: Number,
         default: 0
+    },
+
+    firstInningsRuns: {
+        type: Number,
+        default: null
+    },
+
+    firstInningsWickets: {
+        type: Number,
+        default: null
     },
 
     innings: {

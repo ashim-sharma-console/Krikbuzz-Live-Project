@@ -34,6 +34,27 @@ export const setupWebSocket = (server) => {
             `http://${request.headers.host}`
         );
 
+        const roomId = url.searchParams.get("roomId");
+
+        if (roomId && /^[a-z0-9][a-z0-9-]{0,39}$/.test(roomId)) {
+            const client = {
+                ws,
+                roomId,
+                replaying: false,
+                pending: []
+            };
+
+            clients.add(client);
+            ws.send(JSON.stringify({
+                type: "chat:connected",
+                roomId
+            }));
+
+            ws.on("close", () => clients.delete(client));
+            ws.on("error", () => clients.delete(client));
+            return;
+        }
+
         const matchId = url.searchParams.get("matchId");
 
         const since = Math.max(
@@ -154,5 +175,21 @@ export const broadcastBall = (matchId, ball) => {
         }
 
         client.ws.send(JSON.stringify(message));
+    }
+};
+
+export const broadcastChat = (roomId, message) => {
+    const payload = JSON.stringify({
+        type: "chat",
+        ...message,
+        room: roomId
+    });
+
+    for (const client of clients) {
+        if (client.roomId !== roomId || client.ws.readyState !== WebSocket.OPEN) {
+            continue;
+        }
+
+        client.ws.send(payload);
     }
 };

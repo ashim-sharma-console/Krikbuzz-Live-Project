@@ -2,8 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 
-const API = import.meta.env.VITE_API_URL;
-const WS = import.meta.env.VITE_WS_URL;
+const API = (import.meta.env.VITE_API_URL || "http://localhost:8000")
+    .replace(/\/+$/, "");
+const WS = import.meta.env.VITE_WS_URL ||
+    `${API.replace(/^http/, "ws")}/ws`;
 
 export default function useLiveMatch(matchId = "demo") {
 
@@ -34,7 +36,7 @@ export default function useLiveMatch(matchId = "demo") {
                 );
 
                 const currentMatch =
-                    matchResponse.data.matches.find(
+                    matchResponse.data.matches?.find(
                         item => item.matchId === matchId
                     );
 
@@ -43,8 +45,6 @@ export default function useLiveMatch(matchId = "demo") {
                 }
 
                 if (cancelled) return;
-
-                setMatch(currentMatch);
 
                 // Fetch previous balls
                 const ballResponse = await axios.get(
@@ -60,15 +60,8 @@ export default function useLiveMatch(matchId = "demo") {
 
                 setBalls(previousBalls);
 
-                lastSeq.current = previousBalls.reduce(
-                    (max, ball) => Math.max(max, ball.seq),
-                    0
-                );
-
-                setMatch(prev => ({
-                    ...prev,
-                    lastSeq: lastSeq.current
-                }));
+                lastSeq.current = currentMatch.lastSeq || 0;
+                setMatch(currentMatch);
 
                 setLoading(false);
 
@@ -106,7 +99,7 @@ export default function useLiveMatch(matchId = "demo") {
 
                     const data = JSON.parse(event.data);
 
-                    if (data.type !== "ball") return;
+                    if (data.type !== "ball" || data.matchId && data.matchId !== matchId) return;
 
                     // Ignore duplicate or old balls
                     if (data.seq <= lastSeq.current) return;
@@ -119,11 +112,28 @@ export default function useLiveMatch(matchId = "demo") {
 
                         if (!prev) return prev;
 
+                        const newInnings = data.innings !== prev.innings;
+
                         return {
                             ...prev,
-                            runs: prev.runs + data.runs,
-                            wickets: prev.wickets + (data.wicket ? 1 : 0),
-                            legalBalls: prev.legalBalls + (data.legal ? 1 : 0),
+                            innings: data.innings,
+                            runs: newInnings ? data.runs : prev.runs + data.runs,
+                            wickets: newInnings
+                                ? (data.wicket ? 1 : 0)
+                                : prev.wickets + (data.wicket ? 1 : 0),
+                            legalBalls: newInnings
+                                ? (data.legal ? 1 : 0)
+                                : prev.legalBalls + (data.legal ? 1 : 0),
+                            firstInningsRuns: newInnings && data.innings === 2
+                                ? prev.runs
+                                : newInnings && data.innings === 1
+                                    ? null
+                                    : prev.firstInningsRuns,
+                            firstInningsWickets: newInnings && data.innings === 2
+                                ? prev.wickets
+                                : newInnings && data.innings === 1
+                                    ? null
+                                    : prev.firstInningsWickets,
                             lastSeq: data.seq
                         };
 

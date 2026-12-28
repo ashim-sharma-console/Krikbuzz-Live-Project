@@ -3,6 +3,15 @@ import User from "../models/User.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const publicUser = (user) => ({
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role
+});
+
 // Generate JWT Token
 const generateToken = (user) => {
     if (!process.env.JWT_SECRET) {
@@ -24,23 +33,52 @@ const generateToken = (user) => {
 // Signup
 export const signup = async (req, res) => {
     try {
-        const { name, email, password } = req.body;
+        const { name, email, password, confirmPassword } = req.body;
 
-        if (!name || !email || !password) {
+        if (
+            typeof name !== "string" ||
+            typeof email !== "string" ||
+            typeof password !== "string" ||
+            !name.trim() ||
+            !email.trim() ||
+            !password
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "All fields are required"
             });
         }
 
-        if (password.length < 8) {
+        const normalizedName = name.trim();
+        const normalizedEmail = email.trim().toLowerCase();
+
+        if (normalizedName.length < 2 || normalizedName.length > 50) {
             return res.status(400).json({
                 success: false,
-                message: "Password must be at least 8 characters"
+                message: "Full name must be between 2 and 50 characters"
             });
         }
 
-        const normalizedEmail = email.trim().toLowerCase();
+        if (!EMAIL_PATTERN.test(normalizedEmail)) {
+            return res.status(400).json({
+                success: false,
+                message: "Please enter a valid email address"
+            });
+        }
+
+        if (typeof password !== "string" || password.length < 8 || password.length > 72) {
+            return res.status(400).json({
+                success: false,
+                message: "Password must be between 8 and 72 characters"
+            });
+        }
+
+        if (confirmPassword !== undefined && password !== confirmPassword) {
+            return res.status(400).json({
+                success: false,
+                message: "Passwords do not match"
+            });
+        }
 
         const existingUser = await User.findOne({
             email: normalizedEmail
@@ -56,7 +94,7 @@ export const signup = async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, 12);
 
         const user = await User.create({
-            name: name.trim(),
+            name: normalizedName,
             email: normalizedEmail,
             password: hashedPassword
         });
@@ -67,16 +105,18 @@ export const signup = async (req, res) => {
             success: true,
             message: "Account created successfully",
             token,
-            user: {
-                id: user._id,
-                name: user.name,
-                email: user.email,
-                role: user.role
-            }
+            user: publicUser(user)
         });
 
     } catch (error) {
         console.error("Signup Error:", error);
+
+        if (error?.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                message: "Email already registered"
+            });
+        }
 
         return res.status(500).json({
             success: false,
@@ -90,7 +130,12 @@ export const login = async (req, res) => {
     try {
         const { email, password } = req.body;
 
-        if (!email || !password) {
+        if (
+            typeof email !== "string" ||
+            typeof password !== "string" ||
+            !email.trim() ||
+            !password
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "Email and password are required"
@@ -98,6 +143,13 @@ export const login = async (req, res) => {
         }
 
         const normalizedEmail = email.trim().toLowerCase();
+
+        if (!EMAIL_PATTERN.test(normalizedEmail)) {
+            return res.status(400).json({
+                success: false,
+                message: "Please enter a valid email address"
+            });
+        }
 
         const user = await User.findOne({
             email: normalizedEmail
@@ -128,12 +180,7 @@ export const login = async (req, res) => {
             success: true,
             message: "Login successful",
             token,
-            user: {
-                id: user._id,
-                name: user.name,
-                email: user.email,
-                role: user.role
-            }
+            user: publicUser(user)
         });
 
     } catch (error) {
@@ -142,6 +189,32 @@ export const login = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Login failed"
+        });
+    }
+};
+
+// Current authenticated user
+export const getCurrentUser = async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id).select("-password");
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            user: publicUser(user)
+        });
+    } catch (error) {
+        console.error("Get Current User Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to load user"
         });
     }
 };

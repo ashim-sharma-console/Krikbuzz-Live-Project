@@ -1,5 +1,7 @@
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import axios from "axios";
+import useLiveMatch from "../hooks/useLiveMatch";
 import {
   Search,
   Radio,
@@ -16,107 +18,115 @@ import {
 } from "lucide-react";
 import "./LiveMatches.css";
 
-const matchesData = [
-  {
-    id: 1,
-    status: "LIVE",
-    format: "T20",
-    tournament: "Premier Cricket League",
-    team1: "India",
-    team2: "Australia",
-    short1: "IND",
-    short2: "AUS",
-    flag1: "🇮🇳",
-    flag2: "🇦🇺",
-    score1: "185/4",
-    score2: "142/5",
-    overs1: "20.0",
-    overs2: "16.2",
-    target: "Target 186",
-    runRate: "8.69",
-    requiredRate: "11.00",
-    venue: "Eden Gardens, Kolkata",
-    batting: "Australia",
-    result: "Australia need 44 runs in 22 balls",
-    featured: true
-  },
-  {
-    id: 2,
-    status: "LIVE",
-    format: "ODI",
-    tournament: "International Series",
-    team1: "England",
-    team2: "Pakistan",
-    short1: "ENG",
-    short2: "PAK",
-    flag1: "🏴",
-    flag2: "🇵🇰",
-    score1: "245/6",
-    score2: "0/0",
-    overs1: "45.3",
-    overs2: "0.0",
-    target: "England batting",
-    runRate: "5.38",
+const API = (import.meta.env.VITE_API_URL || "http://localhost:8000")
+  .replace(/\/+$/, "");
+
+const TEAM_DETAILS = {
+  India: { short: "IND", flag: "🇮🇳" },
+  Australia: { short: "AUS", flag: "🇦🇺" },
+  England: { short: "ENG", flag: "🏴" },
+  Pakistan: { short: "PAK", flag: "🇵🇰" },
+  Bangladesh: { short: "BAN", flag: "🇧🇩" },
+  "Sri Lanka": { short: "SL", flag: "🇱🇰" },
+  "South Africa": { short: "SA", flag: "🇿🇦" },
+  "New Zealand": { short: "NZ", flag: "🇳🇿" },
+};
+
+const oversFromBalls = (legalBalls = 0) =>
+  `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
+
+const toMatchView = (match) => {
+  const battingFirst = match.innings === 1;
+  const runs = Number(match.runs) || 0;
+  const wickets = Number(match.wickets) || 0;
+  const legalBalls = Number(match.legalBalls) || 0;
+  const team1 = match.teamA || "Team A";
+  const team2 = match.teamB || "Team B";
+  const team1Details = TEAM_DETAILS[team1] || { short: team1.slice(0, 3).toUpperCase(), flag: "🏏" };
+  const team2Details = TEAM_DETAILS[team2] || { short: team2.slice(0, 3).toUpperCase(), flag: "🏏" };
+  const status = (match.status || "upcoming").toUpperCase();
+
+  return {
+    id: match.matchId,
+    matchId: match.matchId,
+    status,
+    format: match.format || "T20",
+    tournament: match.tournament || "Krikbuzz Live",
+    team1,
+    team2,
+    short1: team1Details.short,
+    short2: team2Details.short,
+    flag1: team1Details.flag,
+    flag2: team2Details.flag,
+    score1: status === "UPCOMING"
+      ? "-"
+      : battingFirst
+        ? `${runs}/${wickets}`
+        : match.firstInningsRuns == null
+          ? "Innings 1"
+          : `${match.firstInningsRuns}/${match.firstInningsWickets ?? 0}`,
+    score2: status === "UPCOMING" ? "-" : battingFirst ? "Yet to bat" : `${runs}/${wickets}`,
+    overs1: status === "UPCOMING" ? "-" : battingFirst ? oversFromBalls(legalBalls) : "Completed",
+    overs2: status === "UPCOMING" ? "-" : battingFirst ? "-" : oversFromBalls(legalBalls),
+    target: battingFirst ? "First innings" : `Target ${runs + 1}`,
+    runRate: legalBalls ? (runs / (legalBalls / 6)).toFixed(2) : "0.00",
     requiredRate: "-",
-    venue: "Lord's, London",
-    batting: "England",
-    result: "England batting first",
-    featured: false
-  },
-  {
-    id: 3,
-    status: "UPCOMING",
-    format: "T20",
-    tournament: "T20 Championship",
-    team1: "South Africa",
-    team2: "New Zealand",
-    short1: "SA",
-    short2: "NZ",
-    flag1: "🇿🇦",
-    flag2: "🇳🇿",
-    score1: "-",
-    score2: "-",
-    overs1: "-",
-    overs2: "-",
-    target: "Starts at 7:30 PM",
-    runRate: "-",
-    requiredRate: "-",
-    venue: "Cape Town Stadium",
-    batting: "-",
-    result: "Match starts soon",
-    featured: false
-  },
-  {
-    id: 4,
-    status: "COMPLETED",
-    format: "T20",
-    tournament: "Asia Cricket Cup",
-    team1: "Bangladesh",
-    team2: "Sri Lanka",
-    short1: "BAN",
-    short2: "SL",
-    flag1: "🇧🇩",
-    flag2: "🇱🇰",
-    score1: "178/7",
-    score2: "165/9",
-    overs1: "20.0",
-    overs2: "20.0",
-    target: "Bangladesh won",
-    runRate: "-",
-    requiredRate: "-",
-    venue: "Dhaka Stadium",
-    batting: "-",
-    result: "Bangladesh won by 13 runs",
-    featured: false
-  }
-];
+    venue: match.venue || "Venue to be announced",
+    batting: status === "LIVE" ? (battingFirst ? team1 : team2) : "-",
+    result: status === "LIVE"
+      ? `${battingFirst ? team1 : team2} batting · ${oversFromBalls(legalBalls)} overs`
+      : status === "COMPLETED" ? "Match completed" : "Match starts soon",
+  };
+};
 
 const LiveMatches = () => {
-  const [matches] = useState(matchesData);
+  const [backendMatches, setBackendMatches] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
   const [activeFilter, setActiveFilter] = useState("ALL");
   const [activeFormat, setActiveFormat] = useState("ALL");
   const [search, setSearch] = useState("");
-  const [selectedMatch, setSelectedMatch] = useState(matchesData[0]);
+  const [selectedMatchId, setSelectedMatchId] = useState("demo");
+  const { match: liveDemo } = useLiveMatch("demo");
+
+  useEffect(() => {
+    let active = true;
+
+    const loadMatches = async () => {
+      try {
+        const { data } = await axios.get(`${API}/api/matches`, { timeout: 10000 });
+        if (!data.success || !Array.isArray(data.matches)) {
+          throw new Error(data.message || "Invalid matches response");
+        }
+        if (active) {
+          setBackendMatches(data.matches);
+          setError("");
+        }
+      } catch (err) {
+        if (active) {
+          setError(err.response?.data?.message || err.message || "Unable to load matches");
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    loadMatches();
+    const timer = window.setInterval(loadMatches, 5000);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [refreshKey]);
+
+  const matches = useMemo(() => backendMatches.map((match) => {
+    const current = match.matchId === "demo" && liveDemo
+      ? { ...match, ...liveDemo }
+      : match;
+    return toMatchView(current);
+  }), [backendMatches, liveDemo]);
 
   const filteredMatches = matches.filter((match) => {
     const statusMatch =
@@ -136,6 +146,8 @@ const LiveMatches = () => {
   const liveCount = matches.filter(
     (match) => match.status === "LIVE"
   ).length;
+  const selectedMatch =
+    matches.find((match) => match.id === selectedMatchId) || filteredMatches[0] || matches[0];
 
   return (
     <div className="live-page">
@@ -159,9 +171,12 @@ const LiveMatches = () => {
             {liveCount} Matches Live
           </div>
 
-          <button className="refresh-btn" onClick={() => window.location.reload()}>
+          <button className="refresh-btn" onClick={() => {
+            setLoading(true);
+            setRefreshKey((current) => current + 1);
+          }}>
             <RefreshCw size={17} />
-            Refresh
+            {loading ? "Updating..." : "Refresh"}
           </button>
         </div>
       </div>
@@ -366,7 +381,7 @@ const LiveMatches = () => {
 
               <button
                 className="match-details-btn"
-                onClick={() => setSelectedMatch(match)}
+                onClick={() => setSelectedMatchId(match.id)}
               >
                 View Details
                 <ChevronRight size={16} />
@@ -378,9 +393,9 @@ const LiveMatches = () => {
 
         {filteredMatches.length === 0 && (
           <div className="no-matches">
-            <Search size={35} />
-            <h3>No matches found</h3>
-            <p>Try changing your search or filters.</p>
+            {loading ? <RefreshCw size={35} /> : <Search size={35} />}
+            <h3>{loading ? "Connecting to live match feed..." : error ? "Backend connection failed" : "No matches found"}</h3>
+            <p>{error || (loading ? "Loading match data from the server." : "Try changing your search or filters.")}</p>
           </div>
         )}
       </div>
@@ -393,8 +408,9 @@ const LiveMatches = () => {
         <div>
           <h3>Stay updated with every ball</h3>
           <p>
-            This page currently uses sample match data.
-            Connect a cricket live-score API to display real-time scores.
+            {error
+              ? `Live feed unavailable: ${error}`
+              : "Scores refresh from your backend and live ball updates stream over WebSocket."}
           </p>
         </div>
       </div>

@@ -7,7 +7,9 @@ import http from "http";
 import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import matchRoutes from "./routes/matchRoutes.js";
+import chatRoutes from "./routes/chatRoutes.js";
 import { setupWebSocket } from "./sockets/websocket.js";
+import { startSimulator } from "./simulator/ballSimulator.js";
 
 dotenv.config();
 
@@ -27,7 +29,10 @@ const allowedOrigins = [
 // CORS Configuration
 const corsOptions = {
     origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
+        const isVercelPreview =
+            /^https:\/\/.*\.vercel\.app$/.test(origin || "");
+
+        if (!origin || allowedOrigins.includes(origin) || isVercelPreview) {
             return callback(null, true);
         }
 
@@ -85,6 +90,7 @@ app.use(async (req, res, next) => {
 // API Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/matches", matchRoutes);
+app.use("/api/chat", chatRoutes);
 
 // Local Development WebSocket
 if (!process.env.VERCEL) {
@@ -97,6 +103,12 @@ if (!process.env.VERCEL) {
     server.listen(PORT, () => {
         console.log(`Server running on port ${PORT}`);
         console.log("WebSocket ready at /ws");
+
+        connectDB()
+            .then(() => startSimulator())
+            .catch((error) => {
+                console.error("Live match simulator could not start:", error);
+            });
     });
 }
 

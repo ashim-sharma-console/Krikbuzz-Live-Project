@@ -6,6 +6,7 @@ export const isAuthenticated = (req, res, next) => {
 
         if (!authHeader?.startsWith("Bearer ")) {
             return res.status(401).json({
+                success: false,
                 message: "Authentication required"
             });
         }
@@ -23,6 +24,7 @@ export const isAuthenticated = (req, res, next) => {
 
     } catch (error) {
         return res.status(401).json({
+            success: false,
             message: "Invalid or expired token"
         });
     }

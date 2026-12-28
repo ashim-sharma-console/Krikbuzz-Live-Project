@@ -112,16 +112,23 @@ npm run dev
 | GET | `/api/health` | Check server status |
 | GET | `/api/matches` | Get all matches |
 | GET | `/api/matches/:id/balls` | Get ball-by-ball data |
+| GET | `/api/chat/:roomId/messages` | Load recent room messages (Bearer token required) |
+| POST | `/api/chat/:roomId/messages` | Save and broadcast a room message (Bearer token required) |
 | WS | `/ws?matchId=demo&since=0` | Real-time match updates |
+| WS | `/ws?roomId=global` | Real-time chat room updates |
+
+Chat history and message sending require a signed-in user. WebSocket delivery requires the backend to run as a persistent Node.js server; serverless deployments such as Vercel do not keep WebSocket connections open.
 
 ## 🎮 Demo Match
 
-The project includes an automatically running demo cricket match.
+The local backend starts an automatically running demo match after MongoDB connects. The dashboard reads scores from `/api/matches`, and ball-by-ball updates are streamed through `/ws`.
 
 - Demo Match ID: `demo`
 - Automatic ball updates
 - Live score and over calculation
 - Real-time commentary through WebSocket
+
+This is simulated demo data, not a feed from a live cricket provider. The simulator needs a persistent Node.js process, so it does not run on the Vercel serverless deployment; use a long-running backend host for the demo stream.
 
 ## 🌐 Live Demo
 
