@@ -4,6 +4,36 @@ import Ball from "../models/Ball.js";
 
 const clients = new Set();
 
+const getRoomOnlineCount = (roomId) =>
+    [...clients].filter(
+        (client) =>
+            client.roomId === roomId &&
+            client.ws.readyState === WebSocket.OPEN
+    ).length;
+
+const broadcastRoomPresence = (roomId) => {
+    const payload = JSON.stringify({
+        type: "chat:presence",
+        roomId,
+        onlineCount: getRoomOnlineCount(roomId)
+    });
+
+    for (const client of clients) {
+        if (
+            client.roomId === roomId &&
+            client.ws.readyState === WebSocket.OPEN
+        ) {
+            client.ws.send(payload);
+        }
+    }
+};
+
+const removeClient = (client) => {
+    if (clients.delete(client) && client.roomId) {
+        broadcastRoomPresence(client.roomId);
+    }
+};
+
 export const setupWebSocket = (server) => {
 
     const wss = new WebSocketServer({
@@ -47,11 +77,13 @@ export const setupWebSocket = (server) => {
             clients.add(client);
             ws.send(JSON.stringify({
                 type: "chat:connected",
-                roomId
+                roomId,
+                onlineCount: getRoomOnlineCount(roomId)
             }));
+            broadcastRoomPresence(roomId);
 
-            ws.on("close", () => clients.delete(client));
-            ws.on("error", () => clients.delete(client));
+            ws.on("close", () => removeClient(client));
+            ws.on("error", () => removeClient(client));
             return;
         }
 

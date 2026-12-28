@@ -203,8 +203,13 @@
 .room-online-dot {
   width: 7px;
   height: 7px;
-  background: #22c55e;
+  background: #64748b;
   border-radius: 50%;
+}
+
+.room-online-dot.is-online {
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e88;
 }
 
 .sidebar-community-card {

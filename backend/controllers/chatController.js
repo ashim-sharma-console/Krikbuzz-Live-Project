@@ -4,6 +4,8 @@ import User from "../models/User.js";
 import { broadcastChat } from "../sockets/websocket.js";
 
 const ROOM_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const COMMUNITY_ROOM_IDS = ["global", "india", "ipl", "t20", "test", "aus"];
+const HASHTAG_PATTERN = /#([a-z0-9_]{2,30})/gi;
 
 const toMessage = (chat) => {
     const name = chat.name || "Cricket Fan";
@@ -62,6 +64,88 @@ export const getRoomMessages = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Unable to load chat messages"
+        });
+    }
+};
+
+export const getCommunityStats = async (req, res) => {
+    try {
+        const [aggregatedStats, recentMessages] = await Promise.all([
+            Chat.aggregate([
+                { $match: { matchId: { $in: COMMUNITY_ROOM_IDS } } },
+                {
+                    $group: {
+                        _id: { room: "$matchId", user: "$userId" },
+                        messageCount: { $sum: 1 }
+                    }
+                },
+                {
+                    $facet: {
+                        rooms: [
+                            {
+                                $group: {
+                                    _id: "$_id.room",
+                                    participants: { $sum: 1 },
+                                    messages: { $sum: "$messageCount" }
+                                }
+                            }
+                        ],
+                        community: [
+                            { $group: { _id: "$_id.user" } },
+                            { $count: "participants" }
+                        ]
+                    }
+                }
+            ]),
+            Chat.find({ matchId: { $in: COMMUNITY_ROOM_IDS } })
+                .sort({ createdAt: -1 })
+                .limit(500)
+                .select("text")
+                .lean()
+        ]);
+
+        const stats = aggregatedStats[0] || {};
+        const roomStats = new Map(
+            (stats.rooms || []).map((room) => [room._id, room])
+        );
+        const trendingCounts = new Map();
+
+        for (const chat of recentMessages) {
+            if (typeof chat.text !== "string") continue;
+
+            const tagsInMessage = new Set(
+                [...chat.text.matchAll(HASHTAG_PATTERN)]
+                    .map((match) => match[1].toLowerCase())
+            );
+
+            for (const tag of tagsInMessage) {
+                trendingCounts.set(tag, (trendingCounts.get(tag) || 0) + 1);
+            }
+        }
+
+        const trending = [...trendingCounts.entries()]
+            .sort((first, second) => second[1] - first[1])
+            .slice(0, 5)
+            .map(([tag, messages]) => ({ tag: `#${tag}`, messages }));
+
+        return res.status(200).json({
+            success: true,
+            participants: stats.community?.[0]?.participants || 0,
+            rooms: COMMUNITY_ROOM_IDS.map((id) => {
+                const room = roomStats.get(id);
+                return {
+                    id,
+                    participants: room?.participants || 0,
+                    messages: room?.messages || 0
+                };
+            }),
+            trending
+        });
+    } catch (error) {
+        console.error("Load community stats error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to load community stats"
         });
     }
 };

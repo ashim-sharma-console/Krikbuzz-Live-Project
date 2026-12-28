@@ -19,12 +19,12 @@ import {
 import "./FanChat.css";
 
 const rooms = [
-  { id: "global", name: "Global Cricket Chat", icon: <FaGlobe />, members: 2450 },
-  { id: "india", name: "Team India", icon: "🇮🇳", members: 1250 },
-  { id: "ipl", name: "IPL Discussion", icon: <FaFire />, members: 980 },
-  { id: "t20", name: "T20 World Cup", icon: "🏆", members: 750 },
-  { id: "test", name: "Test Cricket", icon: "🏏", members: 420 },
-  { id: "aus", name: "Australia Fans", icon: "🇦🇺", members: 390 },
+  { id: "global", name: "Global Cricket Chat", icon: <FaGlobe /> },
+  { id: "india", name: "Team India", icon: "🇮🇳" },
+  { id: "ipl", name: "IPL Discussion", icon: <FaFire /> },
+  { id: "t20", name: "T20 World Cup", icon: "🏆" },
+  { id: "test", name: "Test Cricket", icon: "🏏" },
+  { id: "aus", name: "Australia Fans", icon: "🇦🇺" },
 ];
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:8000")
@@ -64,8 +64,54 @@ const FanChat = () => {
   const [sending, setSending] = useState(false);
   const [chatError, setChatError] = useState("");
   const [connectionStatus, setConnectionStatus] = useState("connecting");
+  const [onlineCount, setOnlineCount] = useState(0);
+  const [communityStats, setCommunityStats] = useState(null);
+  const [communityError, setCommunityError] = useState("");
 
   const currentRoom = rooms.find((room) => room.id === activeRoom);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadCommunityStats = async () => {
+      const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
+
+      try {
+        const { data } = await axios.get(`${API}/api/chat/community/stats`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+
+        if (
+          !data.success ||
+          !Array.isArray(data.rooms) ||
+          !Array.isArray(data.trending)
+        ) {
+          throw new Error(data.message || "Invalid community stats response");
+        }
+
+        if (active) {
+          setCommunityStats(data);
+          setCommunityError("");
+        }
+      } catch (error) {
+        if (active) {
+          setCommunityError(
+            error.response?.data?.message ||
+            error.message ||
+            "Unable to load community stats"
+          );
+        }
+      }
+    };
+
+    loadCommunityStats();
+    const refreshTimer = window.setInterval(loadCommunityStats, 30000);
+
+    return () => {
+      active = false;
+      window.clearInterval(refreshTimer);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -78,6 +124,7 @@ const FanChat = () => {
     setLoadingMessages(true);
     setChatError("");
     setConnectionStatus("connecting");
+    setOnlineCount(0);
 
     const loadHistory = () => axios.get(`${API}/api/chat/${activeRoom}/messages`, { headers })
       .then(({ data }) => {
@@ -123,6 +170,14 @@ const FanChat = () => {
       socket.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
+          if (data.roomId === activeRoom && data.type === "chat:connected") {
+            setOnlineCount(Number(data.onlineCount) || 0);
+            return;
+          }
+          if (data.roomId === activeRoom && data.type === "chat:presence") {
+            setOnlineCount(Number(data.onlineCount) || 0);
+            return;
+          }
           if (data.type !== "chat" || data.room !== activeRoom) return;
 
           const incoming = normalizeMessage(data);
@@ -236,7 +291,11 @@ const FanChat = () => {
         <div className="fanchat-header-right">
           <div className="community-online">
             <FaUsers />
-            <span>{connectionStatus === "connected" ? "Chat connected" : "Chat reconnecting"}</span>
+            <span>
+              {connectionStatus === "connected"
+                ? `${onlineCount} online now`
+                : "Community reconnecting"}
+            </span>
           </div>
           <button className="chat-icon-btn" title="Notifications">
             <FaBell />
@@ -287,10 +346,22 @@ const FanChat = () => {
 
                   <span className="room-details">
                     <strong>{room.name}</strong>
-                    <small>{room.members.toLocaleString()} members</small>
+                    <small>
+                      {communityStats
+                        ? `${(communityStats.rooms.find((item) => item.id === room.id)?.participants || 0).toLocaleString()} active fans`
+                        : communityError ? "Stats unavailable" : "Loading stats..."}
+                    </small>
                   </span>
 
-                  <span className="room-online-dot"></span>
+                  <span
+                    className={`room-online-dot ${
+                      activeRoom === room.id &&
+                      connectionStatus === "connected" &&
+                      onlineCount > 0
+                        ? "is-online"
+                        : ""
+                    }`}
+                  ></span>
                 </button>
               ))}
           </div>
@@ -300,9 +371,12 @@ const FanChat = () => {
               <FaFire />
             </div>
             <h4>Cricket Community</h4>
-            <p>Join thousands of fans and share your passion.</p>
+            <p>Fans who have joined the cricket conversation.</p>
             <div className="community-card-members">
-              <FaUsers /> 12.5K Members
+              <FaUsers />
+              {communityStats
+                ? `${communityStats.participants.toLocaleString()} active fans`
+                : communityError ? "Stats unavailable" : "Loading community..."}
             </div>
           </div>
         </aside>
@@ -473,30 +547,41 @@ const FanChat = () => {
         {/* Right Sidebar */}
         <aside className={`chat-right-sidebar ${mobileUsers ? "show" : ""}`}>
           <div className="online-fans-heading">
-            <h3>Chat status</h3>
-            <span>{connectionStatus === "connected" ? "LIVE" : "..."}</span>
+            <h3>Online now</h3>
+            <span>
+              {connectionStatus === "connected" ? onlineCount : "..."}
+            </span>
           </div>
 
           <div className="online-fans-list">
             <div className="chat-presence-note">
               <FaUsers />
-              <p>Messages are saved and shared live. Online member tracking is not enabled.</p>
+              <p>
+                {connectionStatus === "connected"
+                  ? `${onlineCount} connection${onlineCount === 1 ? "" : "s"} in this room now.`
+                  : "Connect to the room to see live presence."}
+              </p>
             </div>
           </div>
 
           <div className="chat-trending">
             <h3><FaFire /> Trending Topics</h3>
-            {[
-              ["#INDvsAUS", "1.2K messages"],
-              ["#IPL2027", "850 messages"],
-              ["#ViratKohli", "640 messages"],
-              ["#CricketNews", "420 messages"],
-            ].map(([tag, count]) => (
+            {communityStats?.trending.map(({ tag, messages: count }) => (
               <div className="trending-topic" key={tag}>
                 <strong>{tag}</strong>
-                <small>{count}</small>
+                <small>{count} messages</small>
               </div>
             ))}
+            {communityStats?.trending.length === 0 && (
+              <div className="trending-topic">
+                <small>No trending hashtags yet.</small>
+              </div>
+            )}
+            {!communityStats && (
+              <div className="trending-topic">
+                <small>{communityError || "Loading trending topics..."}</small>
+              </div>
+            )}
           </div>
 
           <div className="chat-guidelines">
