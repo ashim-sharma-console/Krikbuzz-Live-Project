@@ -322,16 +322,25 @@ const MatchCard = ({ team1, team2, score1, score2, status, time }) => {
 };
 
 // Commentary
-const Commentary = ({ balls, loading, error, isLive }) => {
+const Commentary = ({ balls, loading, error, isLive, connectionStatus }) => {
   const comments = [...balls].slice(-5).reverse();
+  const statusLabel = loading
+    ? "SYNCING"
+    : error
+      ? "OFFLINE"
+      : !isLive
+        ? "WAITING"
+        : connectionStatus === "connected"
+          ? "LIVE"
+          : connectionStatus === "polling"
+            ? "POLLING"
+            : "RECONNECTING";
 
   return (
     <div className="content-card">
       <div className="section-header">
         <h3>Live Commentary</h3>
-        <span className="live-text">
-          {loading ? "SYNCING" : error ? "OFFLINE" : isLive ? "LIVE" : "WAITING"}
-        </span>
+        <span className="live-text">{statusLabel}</span>
       </div>
 
       <div className="commentary-list">
@@ -343,17 +352,13 @@ const Commentary = ({ balls, loading, error, isLive }) => {
           <p>Waiting for the first delivery...</p>
         ) : (
           comments.map((ball) => {
-            const title = ball.wicket
-              ? "WICKET!"
-              : ball.runs === 6
-                ? "SIX!"
-                : ball.runs === 4
-                    ? "FOUR!"
-                    : !ball.legal
-                      ? (ball.extraType || "EXTRA").toUpperCase()
-                      : ball.runs === 0
-                        ? "DOT BALL"
-                        : `${ball.runs} RUN${ball.runs === 1 ? "" : "S"}`;
+            let title = `${ball.runs} RUN${ball.runs === 1 ? "" : "S"}`;
+            if (ball.wicket) title = "WICKET!";
+            else if (ball.runs === 6) title = "SIX!";
+            else if (ball.runs === 4) title = "FOUR!";
+            else if (!ball.legal) title = (ball.extraType || "EXTRA").toUpperCase();
+            else if (ball.runs === 0) title = "DOT BALL";
+
             const description = ball.commentary?.trim() ||
               `${ball.runs} run${ball.runs === 1 ? "" : "s"} recorded on this delivery.`;
             const highlighted = ball.wicket || ball.runs === 4 || ball.runs === 6;
@@ -581,7 +586,8 @@ const Dashboard = () => {
     overs,
     runRate,
     loading,
-    error
+    error,
+    connectionStatus
   } = useLiveMatch("demo");
 
   const [active, setActive] = useState("Dashboard");
@@ -735,6 +741,7 @@ const Dashboard = () => {
                 loading={loading}
                 error={error}
                 isLive={liveMatch?.status === "live"}
+                connectionStatus={connectionStatus}
               />
               <FanChat />
               <AskMatch />

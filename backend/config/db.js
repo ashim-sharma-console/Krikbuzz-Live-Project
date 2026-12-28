@@ -15,7 +15,9 @@ const connectDB = async () => {
         throw new Error("MONGO_URI is missing");
     }
 
-    connectionPromise = mongoose.connect(`${process.env.MONGO_URI}/krikbuzz-live`)
+    connectionPromise = mongoose.connect(process.env.MONGO_URI, {
+        dbName: "krikbuzz-live"
+    })
         .then(() => {
             console.log("MongoDB Connected successfully");
             return mongoose.connection;

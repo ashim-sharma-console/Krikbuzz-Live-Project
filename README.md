@@ -117,11 +117,28 @@ npm run dev
 | WS | `/ws?matchId=demo&since=0` | Real-time match updates |
 | WS | `/ws?roomId=global` | Real-time chat room updates |
 
-Chat history and message sending require a signed-in user. WebSocket delivery requires the backend to run as a persistent Node.js server; serverless deployments such as Vercel do not keep WebSocket connections open.
+Chat history and message sending require a signed-in user. WebSocket delivery requires the backend to run as a persistent Node.js server; serverless deployments such as Vercel do not keep WebSocket connections open. The live-match dashboard retries WebSocket connections and falls back to REST polling every three seconds while the socket is unavailable.
 
 ## 🎮 Demo Match
 
-The local backend starts an automatically running demo match after MongoDB connects. The dashboard reads scores from `/api/matches`, and ball-by-ball updates are streamed through `/ws`.
+The backend starts an automatically running demo match after MongoDB connects. The dashboard reads scores from `/api/matches`, and ball-by-ball updates are streamed through `/ws`.
+
+## 🚀 Deploy Frontend on Vercel and Backend on Render
+
+Vercel serves the frontend, but its serverless backend cannot host the persistent WebSocket connection or demo simulator. Deploy the backend as a Render Web Service using the root `render.yaml` Blueprint:
+
+1. In Render, create a Blueprint from this repository and enter `MONGO_URI` and `CLIENT_URL` when prompted. Use the MongoDB connection URI as-is; the backend selects the `krikbuzz-live` database.
+2. After Render deploys, copy the backend service URL, for example `https://krikbuzz-live-backend.onrender.com`.
+3. In Vercel, set these frontend environment variables to that URL:
+
+   ```env
+   VITE_API_URL=https://krikbuzz-live-backend.onrender.com
+   VITE_WS_URL=wss://krikbuzz-live-backend.onrender.com/ws
+   ```
+
+4. Redeploy the Vercel frontend so Vite includes the new values. Confirm `https://<render-service>/api/matches` returns successfully and the dashboard commentary status changes to `LIVE`.
+
+The Render service must remain running for uninterrupted simulation and WebSocket delivery. Free instances may spin down while idle; an always-on plan is recommended for continuous live updates.
 
 - Demo Match ID: `demo`
 - Automatic ball updates
