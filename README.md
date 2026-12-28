@@ -118,7 +118,7 @@ npm run dev
 | WS | `/ws?matchId=demo&since=0` | Real-time match updates |
 | WS | `/ws?roomId=global` | Real-time chat room updates |
 
-Chat history, community statistics, and message sending require a signed-in user. Room WebSockets broadcast active connection counts; community participant totals and trending hashtags are calculated from persisted chat messages. WebSocket delivery requires the backend to run as a persistent Node.js server; serverless deployments such as Vercel do not keep WebSocket connections open. The live-match dashboard retries WebSocket connections and falls back to REST polling every three seconds while the socket is unavailable.
+Chat history, community statistics, and message sending require a signed-in user. Room WebSockets broadcast active connection counts; community participant totals and trending hashtags are calculated from persisted chat messages. WebSocket delivery requires the backend to run as a persistent Node.js server; serverless deployments such as Vercel do not keep WebSocket connections open. The chat refreshes persisted history every five seconds as a delivery fallback, and the live-match dashboard retries WebSocket connections and falls back to REST polling every three seconds while the socket is unavailable.
 
 ## 🎮 Demo Match
 

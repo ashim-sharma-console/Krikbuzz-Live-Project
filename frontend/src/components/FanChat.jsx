@@ -29,8 +29,27 @@ const rooms = [
 
 const API = (import.meta.env.VITE_API_URL || "http://localhost:8000")
   .replace(/\/+$/, "");
-const WS = import.meta.env.VITE_WS_URL || `${API.replace(/^http/, "ws")}/ws`;
+const WS = import.meta.env.VITE_WS_URL;
 const MESSAGE_COLORS = ["#ef4444", "#2563eb", "#9333ea", "#059669", "#d97706", "#0891b2"];
+
+const buildChatWebSocketUrl = (roomId) => {
+  const url = new URL(WS || API);
+
+  url.pathname = "/ws";
+  if (!WS) url.search = "";
+
+  if (url.protocol === "http:" || url.protocol === "https:") {
+    url.protocol = url.protocol === "https:" || window.location.protocol === "https:"
+      ? "wss:"
+      : "ws:";
+  } else if (url.protocol === "ws:" && window.location.protocol === "https:") {
+    url.protocol = "wss:";
+  }
+
+  url.hash = "";
+  url.searchParams.set("roomId", roomId);
+  return url.toString();
+};
 
 const normalizeMessage = (item) => {
   const name = item.name || "Cricket Fan";
@@ -117,6 +136,7 @@ const FanChat = () => {
     let active = true;
     let socket;
     let retryTimer;
+    let historyRequestActive = false;
     const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
@@ -142,29 +162,53 @@ const FanChat = () => {
               new Date(first.createdAt || 0) - new Date(second.createdAt || 0)
             );
           });
+          setChatError("");
         }
       });
 
-    loadHistory()
-      .catch((error) => {
+    const refreshHistory = async () => {
+      if (!active || historyRequestActive) return;
+
+      historyRequestActive = true;
+      try {
+        await loadHistory();
+      } catch (error) {
         if (active) {
           setChatError(error.response?.data?.message || error.message || "Unable to load chat");
         }
-      })
-      .finally(() => {
+      } finally {
+        historyRequestActive = false;
         if (active) setLoadingMessages(false);
-      });
+      }
+    };
+
+    refreshHistory();
+    const historyRefreshTimer = window.setInterval(refreshHistory, 5000);
+
+    const scheduleReconnect = () => {
+      if (!active || retryTimer) return;
+      retryTimer = window.setTimeout(() => {
+        retryTimer = null;
+        connect();
+      }, 2000);
+    };
 
     const connect = () => {
       if (!active) return;
 
-      socket = new WebSocket(`${WS}?roomId=${encodeURIComponent(activeRoom)}`);
+      try {
+        socket = new WebSocket(buildChatWebSocketUrl(activeRoom));
+      } catch (error) {
+        console.error("Unable to create chat WebSocket:", error);
+        setConnectionStatus("offline");
+        scheduleReconnect();
+        return;
+      }
+
       socket.onopen = () => {
         if (active) {
           setConnectionStatus("connected");
-          loadHistory().catch((error) => {
-            setChatError(error.response?.data?.message || error.message || "Unable to refresh chat");
-          });
+          refreshHistory();
         }
       };
       socket.onmessage = (event) => {
@@ -194,7 +238,7 @@ const FanChat = () => {
       socket.onclose = () => {
         if (active) {
           setConnectionStatus("offline");
-          retryTimer = window.setTimeout(connect, 2000);
+          scheduleReconnect();
         }
       };
     };
@@ -204,6 +248,7 @@ const FanChat = () => {
     return () => {
       active = false;
       window.clearTimeout(retryTimer);
+      window.clearInterval(historyRefreshTimer);
       if (socket) {
         socket.onclose = null;
         socket.close();
