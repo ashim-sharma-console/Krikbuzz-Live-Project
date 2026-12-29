@@ -1,5 +1,5 @@
 const defaultApiUrl = import.meta.env.PROD
-  ? "https://krikbuzz-live-backend.onrender.com"
+  ? "https://krikbuzz-live-project-s4ez.onrender.com"
   : "http://localhost:8000";
 
 const isLoopbackUrl = (value) => {

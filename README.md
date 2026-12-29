@@ -129,7 +129,7 @@ The backend starts an automatically running demo match after MongoDB connects. T
 Vercel serves the frontend, but its serverless backend cannot host the persistent WebSocket connection or demo simulator. Deploy the backend as a Render Web Service using the root `render.yaml` Blueprint:
 
 1. In Render, create a Blueprint from this repository and enter `MONGO_URI` and `CLIENT_URL` when prompted. Use the MongoDB connection URI as-is; the backend selects the `krikbuzz-live` database.
-2. After Render deploys, copy the backend service URL, for example `https://krikbuzz-live-backend.onrender.com`.
+2. After Render deploys, copy the backend service URL, for example `https://krikbuzz-live-project-s4ez.onrender.com`.
 3. In Vercel, set these frontend environment variables to that URL:
 
    ```env
@@ -137,7 +137,7 @@ Vercel serves the frontend, but its serverless backend cannot host the persisten
    VITE_WS_URL=wss://krikbuzz-live-backend.onrender.com/ws
    ```
 
-4. In the Vercel project settings, set `VITE_API_URL` to the Render service URL. The default is `https://krikbuzz-live-backend.onrender.com`; if Render assigned a different hostname, use that actual URL. Optionally set `VITE_WS_URL` to `wss://<render-service>/ws` for WebSocket delivery. Do not set either variable to `localhost`; production builds ignore loopback URLs and use the deployed backend.
+4. In the Vercel project settings, set `VITE_API_URL` to the Render service URL. The default is `https://krikbuzz-live-project-s4ez.onrender.com`; if Render assigned a different hostname, use that actual URL. Optionally set `VITE_WS_URL` to `wss://<render-service>/ws` for WebSocket delivery. Do not set either variable to `localhost`; production builds ignore loopback URLs and use the deployed backend.
 5. Redeploy the Vercel frontend so Vite includes the new values. Confirm `https://<render-service>/api/matches` returns successfully and the dashboard commentary status changes to `LIVE`.
 
 The Render service must remain running for uninterrupted simulation and WebSocket delivery. Free instances may spin down while idle; an always-on plan is recommended for continuous live updates.

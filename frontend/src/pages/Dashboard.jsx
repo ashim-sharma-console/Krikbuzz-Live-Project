@@ -18,7 +18,6 @@ import {
   Clock,
   Users,
   TrendingUp,
-  Send,
   CircleHelp,
   User,
   Zap,
@@ -29,6 +28,7 @@ import {
 } from "lucide-react";
 import { useSelector } from "react-redux";
 import useLiveMatch from "../hooks/useLiveMatch";
+import FanChat from "../components/FanChat";
 
 
 import "./Dashboard.css";
@@ -460,77 +460,6 @@ const Leaderboard = () => {
           </div>
         ))}
       </div>
-    </div>
-  );
-};
-
-// Fan Chat
-const FanChat = () => {
-  const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState([
-    {
-      id: 1,
-      name: "Rahul",
-      text: "What a great innings!",
-    },
-    {
-      id: 2,
-      name: "Amit",
-      text: "India is playing really well.",
-    },
-  ]);
-
-  const handleSend = (e) => {
-    e.preventDefault();
-
-    if (!message.trim()) return;
-
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: Date.now(),
-        name: "You",
-        text: message.trim(),
-      },
-    ]);
-
-    setMessage("");
-  };
-
-  return (
-    <div className="content-card fan-chat">
-      <div className="section-header">
-        <h3>Fan Community</h3>
-        <Users size={20} />
-      </div>
-
-      <div className="chat-messages">
-        {messages.map((item) => (
-          <div className="chat-message" key={item.id}>
-            <div className="chat-avatar">
-              {item.name.charAt(0)}
-            </div>
-
-            <div>
-              <h4>{item.name}</h4>
-              <p>{item.text}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <form className="chat-input" onSubmit={handleSend}>
-        <input
-          type="text"
-          placeholder="Write a message..."
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-        />
-
-        <button type="submit">
-          <Send size={18} />
-        </button>
-      </form>
     </div>
   );
 };
