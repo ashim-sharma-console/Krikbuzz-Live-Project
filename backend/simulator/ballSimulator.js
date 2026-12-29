@@ -90,9 +90,9 @@ const generateBall = async () => {
     // Broadcast live ball
     broadcastBall("demo", ball.toObject());
 
-    console.log(
-        `Ball ${seq} | Innings: ${match.innings} | Score: ${match.runs}/${match.wickets}`
-    );
+//    // console.log(
+//         `Ball ${seq} | Innings: ${match.innings} | Score: ${match.runs}/${match.wickets}`
+//     );
 };
 
 let simulatorTimer = null;
