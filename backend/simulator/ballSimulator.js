@@ -173,9 +173,9 @@ export const startSimulator = async () => {
 
                     await currentMatch.save();
 
-                    console.log(
-                        `New innings started! Innings ${currentMatch.innings}`
-                    );
+                    // console.log(
+                    //     `New innings started! Innings ${currentMatch.innings}`
+                    // );
 
                     return;
                 }
@@ -214,6 +214,6 @@ export const stopSimulator = () => {
     running = false;
     processing = false;
 
-    console.log("Simulator stopped");
+    // console.log("Simulator stopped");
 
 };
