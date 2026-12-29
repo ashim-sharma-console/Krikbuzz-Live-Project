@@ -137,7 +137,8 @@ Vercel serves the frontend, but its serverless backend cannot host the persisten
    VITE_WS_URL=wss://krikbuzz-live-backend.onrender.com/ws
    ```
 
-4. Redeploy the Vercel frontend so Vite includes the new values. Confirm `https://<render-service>/api/matches` returns successfully and the dashboard commentary status changes to `LIVE`.
+4. In the Vercel project settings, set `VITE_API_URL` to the Render service URL. The default is `https://krikbuzz-live-backend.onrender.com`; if Render assigned a different hostname, use that actual URL. Optionally set `VITE_WS_URL` to `wss://<render-service>/ws` for WebSocket delivery.
+5. Redeploy the Vercel frontend so Vite includes the new values. Confirm `https://<render-service>/api/matches` returns successfully and the dashboard commentary status changes to `LIVE`.
 
 The Render service must remain running for uninterrupted simulation and WebSocket delivery. Free instances may spin down while idle; an always-on plan is recommended for continuous live updates.
 

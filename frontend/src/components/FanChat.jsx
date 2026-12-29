@@ -1,6 +1,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
+import { API_BASE_URL, WS_BASE_URL } from "../config/api";
 import {
   FaPaperPlane,
   FaSearch,
@@ -27,16 +28,13 @@ const rooms = [
   { id: "aus", name: "Australia Fans", icon: "🇦🇺" },
 ];
 
-const API = (import.meta.env.VITE_API_URL || "http://localhost:8000")
-  .replace(/\/+$/, "");
-const WS = import.meta.env.VITE_WS_URL;
 const MESSAGE_COLORS = ["#ef4444", "#2563eb", "#9333ea", "#059669", "#d97706", "#0891b2"];
 
 const buildChatWebSocketUrl = (roomId) => {
-  const url = new URL(WS || API);
+  const url = new URL(WS_BASE_URL);
 
   url.pathname = "/ws";
-  if (!WS) url.search = "";
+  if (!import.meta.env.VITE_WS_URL) url.search = "";
 
   if (url.protocol === "http:" || url.protocol === "https:") {
     url.protocol = url.protocol === "https:" || window.location.protocol === "https:"
@@ -96,7 +94,7 @@ const FanChat = () => {
       const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
 
       try {
-        const { data } = await axios.get(`${API}/api/chat/community/stats`, {
+        const { data } = await axios.get(`${API_BASE_URL}/api/chat/community/stats`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         });
 
@@ -146,7 +144,7 @@ const FanChat = () => {
     setConnectionStatus("connecting");
     setOnlineCount(0);
 
-    const loadHistory = () => axios.get(`${API}/api/chat/${activeRoom}/messages`, { headers })
+    const loadHistory = () => axios.get(`${API_BASE_URL}/api/chat/${activeRoom}/messages`, { headers })
       .then(({ data }) => {
         if (!data.success || !Array.isArray(data.messages)) {
           throw new Error(data.message || "Invalid chat history response");
@@ -282,7 +280,7 @@ const FanChat = () => {
 
     try {
       const { data } = await axios.post(
-        `${API}/api/chat/${activeRoom}/messages`,
+        `${API_BASE_URL}/api/chat/${activeRoom}/messages`,
         { text },
         { headers: { Authorization: `Bearer ${token}` } }
       );

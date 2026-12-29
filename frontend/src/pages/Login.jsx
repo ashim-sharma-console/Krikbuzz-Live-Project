@@ -14,11 +14,12 @@ import {
     Trophy,
     Users
 } from "lucide-react";
+import { API_BASE_URL } from "../config/api";
 import "./Login.css";
 
 // Backend API Configuration
 const API = axios.create({
-    baseURL: import.meta.env.VITE_API_URL,
+    baseURL: API_BASE_URL,
     withCredentials: true,
     headers: {
         "Content-Type": "application/json"

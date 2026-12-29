@@ -1,15 +1,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
-
-const API = (import.meta.env.VITE_API_URL || "http://localhost:8000")
-    .replace(/\/+$/, "");
-const WS = import.meta.env.VITE_WS_URL;
+import { API_BASE_URL, WS_BASE_URL } from "../config/api";
 
 const buildWebSocketUrl = (matchId, since) => {
-    const url = new URL(WS || API);
+    const url = new URL(WS_BASE_URL);
 
-    if (!WS) {
+    if (!import.meta.env.VITE_WS_URL) {
         url.pathname = "/ws";
         url.search = "";
     } else {
@@ -93,7 +90,7 @@ export default function useLiveMatch(matchId = "demo") {
 
             try {
                 const response = await axios.get(
-                    `${API}/api/matches/${matchId}/balls`,
+                    `${API_BASE_URL}/api/matches/${matchId}/balls`,
                     {
                         params: { since: lastSeq.current },
                         timeout: 10000
@@ -157,7 +154,7 @@ export default function useLiveMatch(matchId = "demo") {
 
                 // Fetch match
                 const matchResponse = await axios.get(
-                    `${API}/api/matches`
+                    `${API_BASE_URL}/api/matches`
                 );
 
                 const currentMatch =
@@ -173,7 +170,7 @@ export default function useLiveMatch(matchId = "demo") {
 
                 // Fetch previous balls
                 const ballResponse = await axios.get(
-                    `${API}/api/matches/${matchId}/balls`,
+                    `${API_BASE_URL}/api/matches/${matchId}/balls`,
                     {
                         params: { since: 0 }
                     }

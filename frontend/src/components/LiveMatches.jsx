@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import useLiveMatch from "../hooks/useLiveMatch";
+import { API_BASE_URL } from "../config/api";
 import {
   Search,
   Radio,
@@ -17,9 +18,6 @@ import {
   TrendingUp
 } from "lucide-react";
 import "./LiveMatches.css";
-
-const API = (import.meta.env.VITE_API_URL || "http://localhost:8000")
-  .replace(/\/+$/, "");
 
 const TEAM_DETAILS = {
   India: { short: "IND", flag: "🇮🇳" },
@@ -95,7 +93,7 @@ const LiveMatches = () => {
 
     const loadMatches = async () => {
       try {
-        const { data } = await axios.get(`${API}/api/matches`, { timeout: 10000 });
+        const { data } = await axios.get(`${API_BASE_URL}/api/matches`, { timeout: 10000 });
         if (!data.success || !Array.isArray(data.matches)) {
           throw new Error(data.message || "Invalid matches response");
         }

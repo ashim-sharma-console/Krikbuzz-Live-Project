@@ -3,9 +3,10 @@ import React, { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { Activity, Mail, Lock, User } from "lucide-react";
+import { API_BASE_URL } from "../config/api";
 import "./AuthPage.css";
 
-const API = `${import.meta.env.VITE_API_URL}/api/auth`;
+const API = `${API_BASE_URL}/api/auth`;
 
 const AuthPage = () => {
   const [isSignup, setIsSignup] = useState(false);
